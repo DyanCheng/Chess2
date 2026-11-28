@@ -1,4 +1,8 @@
 import React from 'react';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { ChessSquare } from '../src/components/chess/ChessSquare';

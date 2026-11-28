@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, FlatList } from 'react-native';
 import { COLORS } from '../../constants/theme';
 import { useHistoryStore } from '../../store/historyStore';
@@ -6,12 +6,18 @@ import { formatDate } from '../../utils/formatCurrency';
 import { apiService } from '../../services/api/apiService';
 import { useAuthStore } from '../../store/authStore';
 import { GradientButton } from '../../components/common/GradientButton';
+import { useAppTheme } from '../../hooks/useAppTheme';
 
 export const HistoryScreen = () => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const entries = useHistoryStore(state => state.entries);
   const { isAuthenticated, userId } = useAuthStore();
   const [onlineGames, setOnlineGames] = useState<Array<{
-    id: string; status: string; winner_id: string | null; created_at: string;
+    id: string; match_type: 'PVP' | 'PVE'; mode_config: {
+      gameModeCode?: string; pveWinner?: 'PLAYER' | 'BOT' | 'DRAW';
+    };
+    status: string; winner_id: string | null; created_at: string;
     match_players: Array<{ user_id: string; color: 'WHITE' | 'BLACK' }>;
   }>>([]);
   const [onlineStatus, setOnlineStatus] = useState('');
@@ -33,11 +39,25 @@ export const HistoryScreen = () => {
       {onlineGames.map(game => (
         <View key={game.id} style={styles.historyItem}>
           <View>
-            <Text style={styles.opponentName}>Ván online {game.id}</Text>
+            <Text style={styles.opponentName}>
+              {game.match_type === 'PVE'
+                ? game.mode_config?.gameModeCode === 'BOSS_HUNT' ? 'Săn Boss' : 'Magic War'
+                : 'PvP'}
+            </Text>
             <Text style={styles.date}>{game.status} • {formatDate(game.created_at)}</Text>
           </View>
           <Text style={styles.resultText}>
-            {!game.winner_id ? (game.status === 'DRAW' ? 'Hòa' : 'Đang chơi') : game.winner_id === userId ? 'Thắng' : 'Thua'}
+            {game.match_type === 'PVE'
+              ? game.mode_config?.pveWinner === 'PLAYER'
+                ? 'Thắng'
+                : game.mode_config?.pveWinner === 'BOT'
+                  ? 'Thua'
+                  : game.mode_config?.pveWinner === 'DRAW' || game.status === 'DRAW'
+                    ? 'Hòa'
+                    : 'Đang chơi'
+              : !game.winner_id
+                ? game.status === 'DRAW' ? 'Hòa' : 'Đang chơi'
+                : game.winner_id === userId ? 'Thắng' : 'Thua'}
           </Text>
         </View>
       ))}
@@ -63,7 +83,7 @@ export const HistoryScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.bgDark,

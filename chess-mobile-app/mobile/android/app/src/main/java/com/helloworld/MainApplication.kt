@@ -1,4 +1,4 @@
-package com.helloworld
+﻿package com.example.arcanechess
 
 import android.app.Application
 import android.content.res.Configuration
@@ -56,3 +56,4 @@ class MainApplication : Application(), ReactApplication {
     ApplicationLifecycleDispatcher.onConfigurationChanged(this, newConfig)
   }
 }
+

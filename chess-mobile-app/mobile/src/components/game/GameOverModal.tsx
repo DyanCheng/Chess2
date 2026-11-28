@@ -2,9 +2,10 @@
 // GameOverModal - Game result display modal
 // ============================================================
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useMemo } from 'react';
+import { useAppTheme } from '../../hooks/useAppTheme';
 import { View, Text, StyleSheet, Modal, Animated } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SHADOWS } from '../../constants/theme';
+import { SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SHADOWS } from '../../constants/theme';
 import { GradientButton } from '../common/GradientButton';
 import { PieceColor } from '../../types/chess';
 
@@ -16,6 +17,7 @@ interface GameOverModalProps {
   goldEarned?: number;
   xpEarned?: number;
   ratingChange?: number;
+  localTwoPlayer?: boolean;
   onPlayAgain: () => void;
   onGoHome: () => void;
 }
@@ -28,9 +30,12 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   goldEarned = 0,
   xpEarned = 0,
   ratingChange = 0,
+  localTwoPlayer = false,
   onPlayAgain,
   onGoHome,
 }) => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const scaleAnim = useRef(new Animated.Value(0.5)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const rotateAnim = useRef(new Animated.Value(0)).current;
@@ -67,6 +72,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   }, [visible]);
 
   const getResultTitle = () => {
+    if (localTwoPlayer && winner !== 'draw') return winner === 'white' ? 'TRẮNG THẮNG!' : 'ĐEN THẮNG!';
     if (isWin) return 'CHIẾN THẮNG!';
     if (isDraw) return 'HÒA!';
     return 'THẤT BẠI';
@@ -79,6 +85,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   };
 
   const getResultColor = () => {
+    if (localTwoPlayer && winner !== 'draw') return COLORS.accent;
     if (isWin) return COLORS.accent;
     if (isDraw) return COLORS.info;
     return COLORS.danger;
@@ -169,7 +176,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>['legacyColors']) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.85)',

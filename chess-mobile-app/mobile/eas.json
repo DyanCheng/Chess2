@@ -1,6 +1,7 @@
 {
   "cli": {
-    "version": ">= 26.0.0"
+    "version": ">= 26.0.0",
+    "appVersionSource": "remote"
   },
   "build": {
     "development": {
@@ -19,6 +20,22 @@
         "image": "sdk-50"
       },
       "node": "22.13.1"
+    },
+    "production": {
+      "autoIncrement": true,
+      "distribution": "store",
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "node": "22.13.1"
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "completed"
+      }
     }
   }
 }

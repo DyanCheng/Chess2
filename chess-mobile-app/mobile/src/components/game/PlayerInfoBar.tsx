@@ -2,9 +2,12 @@
 // PlayerInfoBar - In-game player info display
 // ============================================================
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants/theme';
+
+import { useAppTheme } from '../../hooks/useAppTheme';
+import { SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants/theme';
+import { AppIcon } from '../common/AppIcon';
 import { PlayerAvatar } from '../common/PlayerAvatar';
 import { HPBar } from '../common/HPBar';
 import { PlayerHP } from '../../types/player';
@@ -33,6 +36,8 @@ export const PlayerInfoBar: React.FC<PlayerInfoBarProps> = ({
   isOpponent = false,
   capturedPieces = [],
 }) => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const isLowTime = time < 30;
 
   return (
@@ -58,7 +63,7 @@ export const PlayerInfoBar: React.FC<PlayerInfoBarProps> = ({
 
         {/* HP value */}
         <View style={styles.hpValue}>
-          <Text style={styles.heartEmoji}>❤️</Text>
+          <AppIcon name="heart" size={15} color={COLORS.accentRed} />
           <Text style={[styles.hpNumber, hp.current <= 10 && styles.hpNumberDanger]}>
             {hp.current}
           </Text>
@@ -87,7 +92,7 @@ export const PlayerInfoBar: React.FC<PlayerInfoBarProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
   container: {
     backgroundColor: COLORS.bgGlass,
     borderRadius: BORDER_RADIUS.lg,

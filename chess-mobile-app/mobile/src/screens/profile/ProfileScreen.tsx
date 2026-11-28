@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -7,11 +7,14 @@ import { usePlayerStore } from '../../store/playerStore';
 import { PlayerAvatar } from '../../components/common/PlayerAvatar';
 import { GradientButton } from '../../components/common/GradientButton';
 import { useAuthStore } from '../../store/authStore';
+import { useAppTheme } from '../../hooks/useAppTheme';
 
 export const ProfileScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<any>>();
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const { profile, stats } = usePlayerStore();
-  const { isAuthenticated, username, email, logout, exitGuestMode } = useAuthStore();
+  const { isAuthenticated, isAdmin, username, email, logout, exitGuestMode } = useAuthStore();
 
   if (!profile) {
     return (
@@ -86,13 +89,21 @@ export const ProfileScreen = () => {
             fullWidth 
             style={styles.actionBtn}
           />
+          {isAuthenticated && isAdmin ? (
+            <GradientButton
+              title="Mở giao diện quản trị"
+              onPress={() => navigation.navigate('Admin')}
+              fullWidth
+              style={styles.actionBtn}
+            />
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.bgDark,

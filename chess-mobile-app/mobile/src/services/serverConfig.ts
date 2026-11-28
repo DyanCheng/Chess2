@@ -5,9 +5,14 @@ const PLAYER_KEY = '@arcane_chess/player_id';
 
 export const resolveServerUrl = (savedUrl: string | null, envUrl: string): string => {
   const configuredUrl = envUrl.trim().replace(/\/+$/, '');
-  return savedUrl === null ? configuredUrl : savedUrl;
-};
+  if (savedUrl === null) return configuredUrl;
 
+  const savedIsLoopback = /^https?:\/\/(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0)(?::\d+)?(?:\/|$)/i.test(savedUrl);
+  const envIsLoopback = /^https?:\/\/(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0)(?::\d+)?(?:\/|$)/i.test(configuredUrl);
+  if (savedIsLoopback && configuredUrl && !envIsLoopback) return configuredUrl;
+
+  return savedUrl;
+};
 let cachedUrl: string | null = null;
 let cachedPlayerId: string | null = null;
 

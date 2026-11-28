@@ -4,16 +4,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, LIGHT_COLORS } from '../../constants/arcane-colors';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS, SHADOW } from '../../constants/arcane-theme';
 import { useArcaneThemeStore } from '../../store/arcaneThemeStore';
+import { AppIcon } from '../../components/common/AppIcon';
 import { ChessBoard } from '../../components/chess/ChessBoard';
 import { BoardPosition } from '../../types/chess';
-import { apiService, PuzzleProgressResponse } from '../../services/api/apiService';
+import {
+  apiService,
+  PuzzleProgressResponse,
+  TacticalPuzzleDefinition,
+} from '../../services/api/apiService';
 import {
   getDailyPuzzleBoard,
   getDailyPuzzleLegalMoves,
-  getPuzzleById,
   playDailyPuzzleMove,
-  TACTICAL_PUZZLES,
-  TacticalPuzzle,
 } from '../../services/game/dailyPuzzle';
 import { useAuthStore } from '../../store/authStore';
 
@@ -32,78 +34,39 @@ const useTheme = () => React.useContext(ThemeContext)!;
 // ============================================================
 // DATA
 // ============================================================
-const LEADERS = [
-  { rank: 1, name: 'GrandMaster_Zen', sub: 'Bậc Thầy Bơm Phối Hợp', score: 52, crown: true },
-  { rank: 2, name: 'QueenGambit99', sub: 'Chiến Binh Tia Chớp', score: 48 },
-  { rank: 3, name: 'ShadowKnight', sub: 'Sát Thủ Tàn Cuộc', score: 46 },
-];
-
 // ============================================================
 // HEADER & TITLE
 // ============================================================
 const Header = () => {
-  const { styles, isDark, toggle } = useTheme();
+  const { styles, isDark, toggle, colors } = useTheme();
   return (
     <View style={styles.header}>
       <View style={styles.row}>
         <View style={styles.logoBox}><Text style={styles.logoIcon}>♚</Text></View>
         <Text style={styles.logoText}>ARCANE CHESS</Text>
       </View>
-      <View style={styles.row}>
-        <View style={styles.pill}><Text style={styles.pillText}>⚡ 48/50</Text></View>
-        <TouchableOpacity style={styles.iconBtn} onPress={toggle}>
-          <Text>{isDark ? '☀️' : '🌙'}</Text>
-        </TouchableOpacity>
-        <View style={styles.iconBtn}>
-          <Text>🔔</Text>
-          <View style={styles.notifDot} />
-        </View>
-        <View style={styles.headerAvatar}><Text style={styles.headerAvatarText}>GM</Text></View>
-      </View>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+        style={styles.iconBtn}
+        onPress={toggle}
+      >
+        <AppIcon name={isDark ? 'sun' : 'moon'} size={18} color={colors.primary} />
+      </TouchableOpacity>
     </View>
   );
 };
 
-const TitleBar = () => {
+const TitleBar = ({ completed, total }: { completed: number; total: number }) => {
   const { styles } = useTheme();
   return (
     <View style={styles.titleBar}>
       <View style={styles.row}>
         <View style={styles.titleIcon}><Text style={{ fontSize: 18 }}>🧩</Text></View>
         <View>
-          <Text style={styles.pageTitle}>GIẢI ĐỐ MA THUẬT</Text>
-          <Text style={styles.pageSub}>Rèn Luyện Nhãn Quan Chiến Thuật</Text>
+          <Text style={styles.pageTitle}>HÀNH TRÌNH CHIẾN THUẬT</Text>
+          <Text style={styles.pageSub}>12 chương · {completed}/{total} bài đã giải</Text>
         </View>
-      </View>
-      <TouchableOpacity style={styles.rulesBtn}>
-        <Text style={styles.rulesText}>📖 Luật Chơi</Text>
-      </TouchableOpacity>
-    </View>
-  );
-};
-
-// ============================================================
-// STATS
-// ============================================================
-const StatCards = () => {
-  const { styles, colors } = useTheme();
-  return (
-    <View style={styles.statRow}>
-      <View style={styles.statCard}>
-        <View style={styles.statIcon}><Text>🏆</Text></View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.statLabel}>TACTICS ELO</Text>
-          <Text style={styles.statValue}>1,620</Text>
-        </View>
-        <View style={styles.statTag}><Text style={styles.statTagText}>Cao Thủ</Text></View>
-      </View>
-      <View style={styles.statCard}>
-        <View style={[styles.statIcon, { borderColor: colors.accent + '55' }]}><Text>⚡</Text></View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.statLabel}>THỂ LỰC GIẢI ĐỐ</Text>
-          <Text style={[styles.statValue, { fontSize: FONT_SIZE.md + 1 }]}>3 Miễn Phí</Text>
-        </View>
-        <Text style={styles.statNote}>⚡2/Ngày</Text>
       </View>
     </View>
   );
@@ -140,7 +103,7 @@ const formatDate = (dateKey: string) => {
 };
 
 const DailyPuzzle = ({ puzzle, date, isSolved, onStart }: {
-  puzzle: TacticalPuzzle;
+  puzzle: TacticalPuzzleDefinition;
   date: string;
   isSolved: boolean;
   onStart: () => void;
@@ -180,12 +143,6 @@ const DailyPuzzle = ({ puzzle, date, isSolved, onStart }: {
         {puzzle.prompt}
       </Text>
 
-      <View style={styles.rewardRow}>
-        <View style={styles.rewardChip}><Text style={styles.rewardText}>⚡ +50 EXP</Text></View>
-        <View style={styles.rewardChip}><Text style={styles.rewardText}>🪙 +100</Text></View>
-        <View style={styles.rewardChip}><Text style={styles.rewardText}>↗ +15 ELO</Text></View>
-      </View>
-
       <TouchableOpacity
         accessibilityRole="button"
         style={styles.startBtn}
@@ -206,15 +163,17 @@ const PuzzleGameModal = ({
   puzzle,
   dailyDate,
   puzzleIndex,
+  puzzleCount,
   saveError,
   onClose,
   onSolved,
   onNext,
 }: {
   visible: boolean;
-  puzzle: TacticalPuzzle;
+  puzzle: TacticalPuzzleDefinition;
   dailyDate: string | null;
   puzzleIndex: number;
+  puzzleCount: number;
   saveError: string | null;
   onClose: () => void;
   onSolved: (puzzleId: string, solutionUci: string, isDaily: boolean) => Promise<boolean>;
@@ -229,6 +188,7 @@ const PuzzleGameModal = ({
   const [isSolved, setIsSolved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [pendingSolution, setPendingSolution] = useState<string | null>(null);
+  const [isHintVisible, setIsHintVisible] = useState(false);
   const [feedback, setFeedback] = useState('Chọn một quân trắng để xem các nước đi hợp lệ.');
   const board = useMemo(() => getDailyPuzzleBoard(fen), [fen]);
   const validMoves = useMemo(
@@ -244,6 +204,7 @@ const PuzzleGameModal = ({
     setIsSolved(false);
     setIsSaving(false);
     setPendingSolution(null);
+    setIsHintVisible(false);
     setFeedback('Chọn một quân trắng để xem các nước đi hợp lệ.');
   }, [puzzle.id, puzzle.fen, visible]);
 
@@ -269,7 +230,11 @@ const PuzzleGameModal = ({
     if (selectedSquare && isLegalDestination) {
       const move = playDailyPuzzleMove(fen, selectedSquare, position);
       setSelectedSquare(null);
-      if (!move || move.uci !== puzzle.solution || !move.isCheckmate) {
+      if (
+        !move ||
+        move.uci !== puzzle.solution ||
+        (puzzle.requiresCheckmate && !move.isCheckmate)
+      ) {
         setFeedback('Nước đi hợp lệ, nhưng chưa phải lời giải. Hãy thử lại.');
         return;
       }
@@ -300,6 +265,7 @@ const PuzzleGameModal = ({
     setIsSolved(false);
     setPendingSolution(null);
     setIsSaving(false);
+    setIsHintVisible(false);
     setFeedback('Chọn một quân trắng để xem các nước đi hợp lệ.');
   };
 
@@ -334,14 +300,15 @@ const PuzzleGameModal = ({
               {dailyDate ? `THẾ CỜ NGÀY · ${formatDate(dailyDate)}` : puzzle.title.toUpperCase()}
             </Text>
             <Text style={styles.puzzleGameSubtitle}>
-              BÀI {puzzleIndex + 1}/{TACTICAL_PUZZLES.length} · {puzzle.difficulty.toUpperCase()}
+              CHƯƠNG {puzzle.chapter}/12 · {puzzle.difficulty.toUpperCase()}
             </Text>
           </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Đặt lại bài giải"
+            disabled={isSaving}
             onPress={resetPuzzle}
-            style={styles.puzzleGameIconButton}
+            style={[styles.puzzleGameIconButton, isSaving && styles.puzzleButtonDisabled]}
           >
             <Text style={styles.puzzleGameIcon}>↻</Text>
           </Pressable>
@@ -351,6 +318,12 @@ const PuzzleGameModal = ({
           <Text style={styles.puzzlePromptLabel}>NHIỆM VỤ</Text>
           <Text style={styles.puzzlePromptText}>{puzzle.prompt}</Text>
         </View>
+        {isHintVisible && (
+          <View style={styles.puzzleHint}>
+            <Text style={styles.puzzlePromptLabel}>GỢI Ý</Text>
+            <Text style={styles.puzzleHintText}>{puzzle.hint}</Text>
+          </View>
+        )}
 
         <View
           testID="puzzle-board-area"
@@ -384,7 +357,7 @@ const PuzzleGameModal = ({
                 style={styles.puzzleResetButton}
               >
                 <Text style={styles.puzzleResetText}>
-                  {puzzleIndex + 1 < TACTICAL_PUZZLES.length ? 'Bài tiếp theo →' : 'Hoàn thành bộ bài'}
+                  {puzzleIndex + 1 < puzzleCount ? 'Bài tiếp theo →' : 'Hoàn thành hành trình'}
                 </Text>
               </TouchableOpacity>
             ) : pendingSolution ? (
@@ -397,13 +370,24 @@ const PuzzleGameModal = ({
                 <Text style={styles.puzzleResetText}>{isSaving ? 'Đang lưu...' : 'Thử lưu lại'}</Text>
               </TouchableOpacity>
             ) : (
-              <TouchableOpacity
-                accessibilityRole="button"
-                onPress={resetPuzzle}
-                style={styles.puzzleResetButton}
-              >
-                <Text style={styles.puzzleResetText}>Đặt lại</Text>
-              </TouchableOpacity>
+              <>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Hiện gợi ý"
+                  onPress={() => setIsHintVisible(value => !value)}
+                  style={styles.puzzleResetButton}
+                >
+                  <Text style={styles.puzzleResetText}>{isHintVisible ? 'Ẩn gợi ý' : 'Gợi ý'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  disabled={isSaving}
+                  onPress={resetPuzzle}
+                  style={[styles.puzzleResetButton, isSaving && styles.puzzleButtonDisabled]}
+                >
+                  <Text style={styles.puzzleResetText}>Thử lại</Text>
+                </TouchableOpacity>
+              </>
             )}
             <TouchableOpacity
               accessibilityRole="button"
@@ -419,127 +403,43 @@ const PuzzleGameModal = ({
   );
 };
 
-// ============================================================
-// PUZZLE MODES
-// ============================================================
-const ModeCard = (props: {
-  icon: string;
-  iconColor: string;
-  title: string;
-  tag: string;
-  tagColor: string;
-  desc: string;
-  meta?: { left: string; right: string };
-  progress?: { label: string; value: string; pct: number };
-  warn?: string;
-  cta: string;
-  ctaPrimary?: boolean;
-}) => {
-  const { styles, colors } = useTheme();
-  return (
-    <View style={styles.card}>
-      <View style={styles.cardHeadRow}>
-        <View style={[styles.modeIcon, { backgroundColor: props.iconColor }]}><Text style={{ fontSize: 18 }}>{props.icon}</Text></View>
-        <View style={[styles.modeTag, { backgroundColor: props.tagColor + '22', borderColor: props.tagColor + '66' }]}>
-          <Text style={[styles.modeTagText, { color: props.tagColor }]}>{props.tag}</Text>
-        </View>
-      </View>
-      <Text style={styles.modeTitle}>{props.title}</Text>
-      <Text style={styles.modeDesc}>{props.desc}</Text>
-
-      {props.meta && (
-        <View style={styles.metaRow}>
-          <Text style={styles.metaText}>{props.meta.left}</Text>
-          <Text style={[styles.metaText, { color: colors.primary }]}>{props.meta.right}</Text>
-        </View>
-      )}
-      {props.progress && (
-        <View style={{ marginTop: SPACING.md }}>
-          <View style={styles.metaRowPlain}>
-            <Text style={styles.metaText}>{props.progress.label}</Text>
-            <Text style={[styles.metaText, { color: colors.accent }]}>{props.progress.value}</Text>
-          </View>
-          <View style={styles.progressBg}>
-            <View style={[styles.progressFill, { width: `${props.progress.pct}%` }]} />
-          </View>
-        </View>
-      )}
-      {props.warn && (
-        <View style={styles.warnBox}><Text style={styles.warnText}>⚠️ {props.warn}</Text></View>
-      )}
-
-      <TouchableOpacity style={styles.ctaBtn}>
-        <Text style={styles.ctaText}>{props.cta}</Text>
-      </TouchableOpacity>
-    </View>
-  );
-};
-
-const ModesSection = () => {
-  const { styles, colors } = useTheme();
-  return (
-    <View style={styles.section}>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>🧩 CHẾ ĐỘ GIẢI CỜ</Text>
-        <Text style={styles.sectionNote}>4 Đấu Trường</Text>
-      </View>
-      <ModeCard
-        icon="⏱" iconColor={colors.primary + '33'} title="Giải Cờ Tính Giờ" tag="CỰC HOT 🔥" tagColor={colors.accentRed}
-        desc="3 phút ranh tới giải cố đến đập. Mỗi nước chiếc đúng cộng thêm thời gian của bạn."
-        meta={{ left: 'Kỷ lục cá nhân 38 Điểm', right: 'Đang chơi 4,520 người' }}
-        cta="Vào Thi Đấu  ›"
-      />
-      <ModeCard
-        icon="🧭" iconColor={colors.accent + '33'} title="Hành Trình Chiến Thuật" tag="CHƯƠNG 4/12" tagColor={colors.accent}
-        desc="Vượt ải theo chủ đề: Đòn Xiên, Đòn Đỡ, Chiếu Mà và Thu Hút Vua vào tối bị mức."
-        progress={{ label: 'Tiến độ ải', value: '26/40 Bài (65%)', pct: 65 }}
-        cta="Tiếp Tục Ải 27  →"
-      />
-      <ModeCard
-        icon="🛡" iconColor={colors.accentRed + '33'} title="Phân Tích Sai Lầm" tag="TỪ ĐẤU RANK" tagColor={colors.accentRed}
-        desc="Tái hiện các nước đi 'Blunder' tái hại trong 10 ván gần nhất của bạn để rút ra bài học."
-        warn="3 thế cờ cần phục hồi điểm ELO"
-        cta="Sửa Lỗi Ngay  ›"
-      />
-      <ModeCard
-        icon="🏛" iconColor={colors.secondary + '33'} title="Tàn Cuộc Kinh Điển" tag="CHUYÊN SÂU" tagColor={colors.primary}
-        desc="Rèn luyện tàn cuộc Vua - Tốt, Tàn cuộc Luciana & Phế dọn đối khủng AI Arcane."
-        meta={{ left: 'Giáo trình AI', right: '18 Bài Thực Chiến' }}
-        cta="Luyện Tập  ›"
-      />
-    </View>
-  );
-};
-
-const PuzzleCollection = ({ progress, onStart }: {
+const PuzzleCollection = ({ progress, puzzles, onStart }: {
   progress: PuzzleProgressResponse;
-  onStart: (puzzle: TacticalPuzzle) => void;
+  puzzles: TacticalPuzzleDefinition[];
+  onStart: (puzzle: TacticalPuzzleDefinition) => void;
 }) => {
   const { styles, colors } = useTheme();
+  const completed = new Set(progress.completedPuzzleIds);
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>📚 BỘ SƯU TẬP THẾ CỜ</Text>
-        <Text style={styles.sectionNote}>
-          {progress.completedPuzzleIds.length}/{TACTICAL_PUZZLES.length} đã giải
-        </Text>
+        <Text style={styles.sectionTitle}>📚 LỘ TRÌNH 12 CHƯƠNG</Text>
+        <Text style={styles.sectionNote}>{puzzles.length} bài</Text>
       </View>
-      <View style={styles.card}>
-        {TACTICAL_PUZZLES.map((puzzle, index) => {
-          const isSolved = progress.completedPuzzleIds.includes(puzzle.id);
-          const isUnlocked = isSolved || progress.unlockedPuzzleId === puzzle.id;
-          const statusStyle = isSolved
-            ? styles.puzzleListCompleted
-            : isUnlocked ? styles.puzzleListUnlocked : styles.puzzleListLocked;
-          return (
+      {puzzles.map((puzzle, index) => {
+        const isSolved = completed.has(puzzle.id);
+        const isUnlocked = isSolved || progress.unlockedPuzzleId === puzzle.id;
+        const statusStyle = isSolved
+          ? styles.puzzleListCompleted
+          : isUnlocked ? styles.puzzleListUnlocked : styles.puzzleListLocked;
+        return (
+          <View key={puzzle.id} style={styles.card}>
+            <View style={styles.cardHeadRow}>
+              <Text style={styles.chapterLabel}>CHƯƠNG {puzzle.chapter}</Text>
+              <Text style={[styles.chapterStatus, {
+                color: isSolved ? colors.primary : isUnlocked ? colors.accentBlue : colors.textMuted,
+              }]}>
+                {isSolved ? 'Hoàn thành' : isUnlocked ? 'Đang mở' : 'Đã khóa'}
+              </Text>
+            </View>
+            <Text style={styles.chapterTitle}>{puzzle.chapterTitle}</Text>
             <TouchableOpacity
-              key={puzzle.id}
               accessibilityRole="button"
-              accessibilityLabel={`Bài ${index + 1}: ${puzzle.title}${isSolved ? ', đã giải' : isUnlocked ? ', đã mở khóa' : ', chưa mở khóa'}`}
+              accessibilityLabel={`Chương ${puzzle.chapter}: ${puzzle.title}${isSolved ? ', đã giải' : isUnlocked ? ', đã mở khóa' : ', chưa mở khóa'}`}
               accessibilityState={{ disabled: !isUnlocked }}
               disabled={!isUnlocked}
               onPress={() => onStart(puzzle)}
-              style={[styles.puzzleListItem, index > 0 && styles.puzzleListItemBorder]}
+              style={styles.puzzleListItem}
             >
               <View style={[styles.puzzleListNumber, statusStyle]}>
                 <Text style={[
@@ -547,7 +447,7 @@ const PuzzleCollection = ({ progress, onStart }: {
                   isSolved && styles.puzzleListCompletedNumberText,
                   !isUnlocked && styles.puzzleListLockedText,
                 ]}>
-                  {isSolved ? '✓' : index + 1}
+                  {isSolved ? '✓' : puzzle.chapter}
                 </Text>
               </View>
               <View style={styles.puzzleListInfo}>
@@ -572,51 +472,12 @@ const PuzzleCollection = ({ progress, onStart }: {
                 {isSolved ? 'Đã giải' : isUnlocked ? 'Giải ›' : 'Đã khóa'}
               </Text>
             </TouchableOpacity>
-          );
-        })}
-      </View>
-    </View>
-  );
-};
-
-// ============================================================
-// WEEKLY LEADERBOARD
-// ============================================================
-const Leaderboard = () => {
-  const { styles } = useTheme();
-  return (
-    <View style={styles.section}>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>🏆 BẢNG VÀNG TUẦN</Text>
-        <Text style={styles.sectionAction}>Xem Top 100 ›</Text>
-      </View>
-      <View style={styles.card}>
-        {LEADERS.map(l => (
-          <View key={l.rank} style={styles.leaderRow}>
-            <View style={[styles.rankBadge, l.rank === 1 && styles.rankBadgeGold]}>
-              <Text style={[styles.rankBadgeText, l.rank === 1 && { color: '#1A1205' }]}>{l.rank}</Text>
-            </View>
-            <View style={{ flex: 1, marginLeft: SPACING.md }}>
-              <Text style={styles.leaderName}>{l.name} {l.crown ? '👑' : ''}</Text>
-              <Text style={styles.leaderSub}>{l.sub}</Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.leaderScore}>{l.score}</Text>
-              <Text style={styles.leaderUnit}>điểm</Text>
-            </View>
+            {!isUnlocked && (
+              <Text style={styles.chapterLockNote}>Giải chương trước để mở khóa bài này.</Text>
+            )}
           </View>
-        ))}
-        <View style={styles.meRow}>
-          <Text style={styles.meRank}>#128</Text>
-          <View style={{ flex: 1, marginLeft: SPACING.md }}>
-            <Text style={styles.leaderName}>Bạn (VortexGM) <Text style={styles.meTag}>Top 5%</Text></Text>
-            <Text style={styles.leaderSub}>Kỷ lục tuần 28 điểm</Text>
-          </View>
-          <TouchableOpacity style={styles.challengeBtn}>
-            <Text style={styles.challengeText}>🔥 THÁCH ĐẤU</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+        );
+      })}
     </View>
   );
 };
@@ -634,6 +495,7 @@ const PuzzleScreen = () => {
   const isGuest = useAuthStore(state => state.isGuest);
   const userId = useAuthStore(state => state.userId);
   const exitGuestMode = useAuthStore(state => state.exitGuestMode);
+  const [catalog, setCatalog] = useState<TacticalPuzzleDefinition[] | null>(null);
   const [storedProgress, setStoredProgress] = useState<PuzzleProgressResponse | null>(null);
   const [progressOwner, setProgressOwner] = useState<string | null>(null);
   const [isProgressLoading, setIsProgressLoading] = useState(true);
@@ -641,14 +503,18 @@ const PuzzleScreen = () => {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [isPuzzleOpen, setIsPuzzleOpen] = useState(false);
-  const [activePuzzle, setActivePuzzle] = useState<TacticalPuzzle>(TACTICAL_PUZZLES[0]);
+  const [activePuzzle, setActivePuzzle] = useState<TacticalPuzzleDefinition | null>(null);
   const [dailyDate, setDailyDate] = useState<string | null>(null);
   const progress = progressOwner === userId ? storedProgress : null;
   const shouldShowProgressLoading = isProgressLoading || (
-    isAuthenticated && Boolean(userId) && !progress && !progressError
+    isAuthenticated && Boolean(userId) && (!progress || !catalog) && !progressError
   );
-  const dailyPuzzle = progress ? getPuzzleById(progress.dailyPuzzleId) : null;
-  const puzzleIndex = TACTICAL_PUZZLES.findIndex(puzzle => puzzle.id === activePuzzle.id);
+  const dailyPuzzle = progress && catalog
+    ? catalog.find(puzzle => puzzle.id === progress.dailyPuzzleId) ?? null
+    : null;
+  const puzzleIndex = catalog && activePuzzle
+    ? catalog.findIndex(puzzle => puzzle.id === activePuzzle.id)
+    : -1;
   const colors: Palette = isDark ? COLORS : LIGHT_COLORS;
   const styles = React.useMemo(() => makeStyles(colors), [isDark]);
   const ctx = React.useMemo(
@@ -660,6 +526,7 @@ const PuzzleScreen = () => {
     if (!isAuthenticated || !userId) {
       setStoredProgress(null);
       setProgressOwner(null);
+      setCatalog(null);
       setProgressError(null);
       setIsProgressLoading(false);
       return;
@@ -668,13 +535,21 @@ const PuzzleScreen = () => {
     let active = true;
     setIsProgressLoading(true);
     setProgressError(null);
-    apiService.getPuzzleProgress().then(response => {
+    Promise.all([
+      apiService.getPuzzleProgress(),
+      apiService.getPuzzleCatalog(),
+    ]).then(([progressResponse, catalogResponse]) => {
       if (!active) return;
-      if (!response.data) {
-        setProgressError(response.error || 'Không thể tải tiến độ giải đố.');
+      if (!catalogResponse.data) {
+        setProgressError(catalogResponse.error || 'Không thể tải giáo trình chiến thuật.');
         return;
       }
-      setStoredProgress(response.data);
+      setCatalog(catalogResponse.data.puzzles);
+      if (!progressResponse.data) {
+        setProgressError(progressResponse.error || 'Không thể tải tiến độ giải đố.');
+        return;
+      }
+      setStoredProgress(progressResponse.data);
       setProgressOwner(userId);
     }).catch(error => {
       if (active) setProgressError(error instanceof Error ? error.message : 'Không thể tải tiến độ giải đố.');
@@ -729,7 +604,7 @@ const PuzzleScreen = () => {
     return true;
   };
 
-  const openPuzzle = (puzzle: TacticalPuzzle, selectedDailyDate: string | null = null) => {
+  const openPuzzle = (puzzle: TacticalPuzzleDefinition, selectedDailyDate: string | null = null) => {
     setActivePuzzle(puzzle);
     setDailyDate(selectedDailyDate);
     setSaveError(null);
@@ -737,7 +612,7 @@ const PuzzleScreen = () => {
   };
 
   const handleNextPuzzle = () => {
-    const nextPuzzle = TACTICAL_PUZZLES[puzzleIndex + 1];
+    const nextPuzzle = catalog?.[puzzleIndex + 1];
     if (!nextPuzzle) {
       setIsPuzzleOpen(false);
       return;
@@ -767,7 +642,7 @@ const PuzzleScreen = () => {
               </TouchableOpacity>
             )}
           </View>
-        ) : shouldShowProgressLoading && !progress ? (
+        ) : shouldShowProgressLoading ? (
           <View style={styles.progressState}>
             <ActivityIndicator color={colors.primary} />
             <Text style={styles.progressStateText}>Đang tải tiến độ từ máy chủ...</Text>
@@ -786,8 +661,7 @@ const PuzzleScreen = () => {
           </View>
         ) : (
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            <TitleBar />
-            <StatCards />
+            {catalog && <TitleBar completed={progress.completedPuzzleIds.length} total={catalog.length} />}
             {progressError && (
               <View style={styles.progressError}>
                 <Text style={styles.progressErrorText}>{progressError}</Text>
@@ -799,9 +673,9 @@ const PuzzleScreen = () => {
                 </TouchableOpacity>
               </View>
             )}
-            <StreakCard progress={progress} />
-            {dailyPuzzle ? (
+            {dailyPuzzle && catalog ? (
               <>
+                <StreakCard progress={progress} />
                 <DailyPuzzle
                   puzzle={dailyPuzzle}
                   date={progress.today}
@@ -810,10 +684,9 @@ const PuzzleScreen = () => {
                 />
                 <PuzzleCollection
                   progress={progress}
+                  puzzles={catalog}
                   onStart={puzzle => openPuzzle(puzzle)}
                 />
-                <ModesSection />
-                <Leaderboard />
               </>
             ) : (
               <View style={styles.progressError}>
@@ -823,16 +696,19 @@ const PuzzleScreen = () => {
             <View style={{ height: 100 }} />
           </ScrollView>
         )}
-        <PuzzleGameModal
-          visible={isPuzzleOpen}
-          puzzle={activePuzzle}
-          dailyDate={dailyDate}
-          puzzleIndex={puzzleIndex}
-          saveError={saveError}
-          onClose={() => setIsPuzzleOpen(false)}
-          onSolved={savePuzzleSolution}
-          onNext={handleNextPuzzle}
-        />
+        {activePuzzle && (
+          <PuzzleGameModal
+            visible={isPuzzleOpen}
+            puzzle={activePuzzle}
+            dailyDate={dailyDate}
+            puzzleIndex={puzzleIndex}
+            puzzleCount={catalog?.length ?? 0}
+            saveError={saveError}
+            onClose={() => setIsPuzzleOpen(false)}
+            onSolved={savePuzzleSolution}
+            onNext={handleNextPuzzle}
+          />
+        )}
       </View>
     </ThemeContext.Provider>
   );
@@ -866,12 +742,6 @@ const makeStyles = (COLORS: Palette) => StyleSheet.create({
     width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.backgroundCard,
     justifyContent: 'center', alignItems: 'center', marginRight: SPACING.sm,
   },
-  notifDot: { position: 'absolute', top: 6, right: 7, width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.accentRed },
-  headerAvatar: {
-    width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.secondary,
-    borderWidth: 2, borderColor: COLORS.primary, justifyContent: 'center', alignItems: 'center',
-  },
-  headerAvatarText: { fontSize: 10, color: '#FFF', fontWeight: FONT_WEIGHT.bold },
 
   // title
   titleBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.lg },
@@ -881,27 +751,10 @@ const makeStyles = (COLORS: Palette) => StyleSheet.create({
   },
   pageTitle: { fontSize: FONT_SIZE.xl, color: COLORS.textPrimary, fontWeight: FONT_WEIGHT.extrabold },
   pageSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted, marginTop: 1 },
-  rulesBtn: {
-    backgroundColor: COLORS.backgroundCard, borderRadius: BORDER_RADIUS.full, borderWidth: 1,
-    borderColor: COLORS.border, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
-  },
-  rulesText: { fontSize: FONT_SIZE.xs, color: COLORS.textSecondary, fontWeight: FONT_WEIGHT.semibold },
-
-  // stat cards
-  statRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md },
-  statCard: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: COLORS.backgroundCard,
-    borderRadius: BORDER_RADIUS.lg, borderWidth: 1, borderColor: COLORS.border, padding: SPACING.md,
-  },
-  statIcon: {
-    width: 32, height: 32, borderRadius: BORDER_RADIUS.sm, backgroundColor: COLORS.surface, borderWidth: 1,
-    borderColor: COLORS.primary + '55', justifyContent: 'center', alignItems: 'center',
-  },
-  statLabel: { fontSize: 9, color: COLORS.textMuted, letterSpacing: 0.5, fontWeight: FONT_WEIGHT.semibold },
-  statValue: { fontSize: FONT_SIZE.xl, color: COLORS.textPrimary, fontWeight: FONT_WEIGHT.extrabold },
-  statTag: { backgroundColor: COLORS.primary, borderRadius: BORDER_RADIUS.xs, paddingHorizontal: 6, paddingVertical: 2 },
-  statTagText: { fontSize: 8, fontWeight: FONT_WEIGHT.extrabold, color: '#1A1205' },
-  statNote: { fontSize: 9, color: COLORS.textMuted },
+  chapterLabel: { color: COLORS.primary, fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.extrabold, letterSpacing: 0.8 },
+  chapterTitle: { color: COLORS.textPrimary, fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.bold, marginBottom: SPACING.sm },
+  chapterStatus: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.bold },
+  chapterLockNote: { color: COLORS.textMuted, fontSize: FONT_SIZE.xs, marginTop: SPACING.sm },
 
   // generic card
   card: {
@@ -985,6 +838,15 @@ const makeStyles = (COLORS: Palette) => StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
+  puzzleHint: {
+    marginTop: SPACING.sm,
+    padding: SPACING.md,
+    borderRadius: BORDER_RADIUS.md,
+    backgroundColor: COLORS.accent + '15',
+    borderWidth: 1,
+    borderColor: COLORS.accent + '55',
+  },
+  puzzleHintText: { color: COLORS.textSecondary, fontSize: FONT_SIZE.xs, lineHeight: 18, marginTop: 4 },
   puzzlePromptLabel: { color: COLORS.primary, fontSize: 9, fontWeight: FONT_WEIGHT.extrabold, letterSpacing: 1 },
   puzzlePromptText: { color: COLORS.textPrimary, fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold, marginTop: 4 },
   puzzleGameBoardArea: {
@@ -1027,12 +889,6 @@ const makeStyles = (COLORS: Palette) => StyleSheet.create({
     backgroundColor: COLORS.primary,
   },
   puzzleExitText: { color: '#1A1205', fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.extrabold },
-  rewardRow: { flexDirection: 'row', justifyContent: 'center', gap: SPACING.sm, marginBottom: SPACING.lg },
-  rewardChip: {
-    backgroundColor: COLORS.surface, borderRadius: BORDER_RADIUS.sm, borderWidth: 1, borderColor: COLORS.border,
-    paddingHorizontal: SPACING.md, paddingVertical: 5,
-  },
-  rewardText: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.bold, color: COLORS.textPrimary },
   startBtn: { backgroundColor: COLORS.primary, borderRadius: BORDER_RADIUS.lg, paddingVertical: SPACING.lg, alignItems: 'center', ...SHADOW.gold },
   startText: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.extrabold, color: '#1A1205', letterSpacing: 0.5 },
   startSub: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.medium },
@@ -1042,32 +898,6 @@ const makeStyles = (COLORS: Palette) => StyleSheet.create({
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
   sectionTitle: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.extrabold, color: COLORS.textPrimary, letterSpacing: 0.5 },
   sectionNote: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  sectionAction: { fontSize: FONT_SIZE.xs, color: COLORS.primary, fontWeight: FONT_WEIGHT.bold },
-
-  // mode cards
-  modeIcon: { width: 40, height: 40, borderRadius: BORDER_RADIUS.md, justifyContent: 'center', alignItems: 'center' },
-  modeTag: { borderRadius: BORDER_RADIUS.xs, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 2 },
-  modeTagText: { fontSize: 8, fontWeight: FONT_WEIGHT.extrabold },
-  modeTitle: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.extrabold, color: COLORS.textPrimary, marginBottom: 4 },
-  modeDesc: { fontSize: FONT_SIZE.xs + 1, color: COLORS.textMuted, lineHeight: 16 },
-  metaRow: {
-    flexDirection: 'row', justifyContent: 'space-between', backgroundColor: COLORS.surface,
-    borderRadius: BORDER_RADIUS.md, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginTop: SPACING.md,
-  },
-  metaRowPlain: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  metaText: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted, fontWeight: FONT_WEIGHT.semibold },
-  progressBg: { height: 6, borderRadius: 3, backgroundColor: COLORS.surface, overflow: 'hidden' },
-  progressFill: { height: '100%', backgroundColor: COLORS.accent, borderRadius: 3 },
-  warnBox: {
-    marginTop: SPACING.md, backgroundColor: COLORS.accentRed + '15', borderRadius: BORDER_RADIUS.md, borderWidth: 1,
-    borderColor: COLORS.accentRed + '40', paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
-  },
-  warnText: { fontSize: FONT_SIZE.xs, color: COLORS.accentRed, fontWeight: FONT_WEIGHT.semibold },
-  ctaBtn: {
-    marginTop: SPACING.md, paddingVertical: SPACING.md, borderRadius: BORDER_RADIUS.md,
-    backgroundColor: COLORS.surfaceElevated, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center',
-  },
-  ctaText: { fontSize: FONT_SIZE.sm + 1, fontWeight: FONT_WEIGHT.bold, color: COLORS.textPrimary },
   puzzleListItem: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.md },
   puzzleListItemBorder: { borderTopWidth: 1, borderTopColor: COLORS.border },
   puzzleListNumber: {
@@ -1086,27 +916,6 @@ const makeStyles = (COLORS: Palette) => StyleSheet.create({
   puzzleListTitle: { color: COLORS.textPrimary, fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold },
   puzzleListMeta: { color: COLORS.textMuted, fontSize: FONT_SIZE.xs },
   puzzleListAction: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.extrabold },
-
-  // leaderboard
-  leaderRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACING.sm },
-  rankBadge: {
-    width: 26, height: 26, borderRadius: 13, backgroundColor: COLORS.surface, borderWidth: 1,
-    borderColor: COLORS.border, justifyContent: 'center', alignItems: 'center',
-  },
-  rankBadgeGold: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  rankBadgeText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.extrabold, color: COLORS.textSecondary },
-  leaderName: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.bold, color: COLORS.textPrimary },
-  leaderSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted, marginTop: 1 },
-  leaderScore: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.extrabold, color: COLORS.primary },
-  leaderUnit: { fontSize: 9, color: COLORS.textMuted },
-  meRow: {
-    flexDirection: 'row', alignItems: 'center', marginTop: SPACING.sm, paddingTop: SPACING.md,
-    borderTopWidth: 1, borderTopColor: COLORS.border,
-  },
-  meRank: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.extrabold, color: COLORS.textMuted },
-  meTag: { fontSize: 9, color: COLORS.primary, fontWeight: FONT_WEIGHT.extrabold },
-  challengeBtn: { backgroundColor: COLORS.primary, borderRadius: BORDER_RADIUS.md, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
-  challengeText: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.extrabold, color: '#1A1205' },
 
 });
 

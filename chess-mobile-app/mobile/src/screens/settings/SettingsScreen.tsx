@@ -1,11 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, StyleSheet, Switch } from 'react-native';
-import { COLORS } from '../../constants/theme';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, TextInput, StyleSheet, Switch, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { GradientButton } from '../../components/common/GradientButton';
 import { serverConfig } from '../../services/serverConfig';
 import { useAuthStore } from '../../store/authStore';
+import { useAppTheme } from '../../hooks/useAppTheme';
+import { ThemeToggleButton } from '../../components/common/ThemeToggleButton';
 
 export const SettingsScreen = () => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [serverUrl, setServerUrl] = useState('');
@@ -47,8 +51,9 @@ export const SettingsScreen = () => {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Cài Đặt</Text>
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <View style={styles.header}><Text style={styles.title}>Cài Đặt</Text><ThemeToggleButton /></View>
       <Text style={styles.settingLabel}>Máy chủ PvP trên cùng mạng Wi-Fi</Text>
       <TextInput style={styles.input} value={serverUrl} onChangeText={setServerUrl}
         placeholder="http://192.168.1.10:8082" placeholderTextColor={COLORS.textMuted}
@@ -81,21 +86,19 @@ export const SettingsScreen = () => {
       <View style={styles.versionContainer}>
         <Text style={styles.versionText}>Phiên bản 1.0.0</Text>
       </View>
-    </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.bgDark,
-    padding: 20,
-    paddingTop: 50,
-  },
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: COLORS.bgDark },
+  container: { flexGrow: 1, padding: 20, paddingTop: 20, gap: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: 'white',
+    color: COLORS.textPrimary,
     marginBottom: 30,
   },
   settingItem: {
@@ -104,13 +107,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: COLORS.bgCard,
     padding: 15,
-    borderRadius: 10,
+    borderRadius: 14,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: COLORS.surfaceBorder,
   },
   settingLabel: {
-    color: 'white',
+    color: COLORS.textPrimary,
     fontSize: 16,
   },
   input: { backgroundColor: COLORS.bgCard, color: COLORS.textPrimary, borderWidth: 1,

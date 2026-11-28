@@ -81,9 +81,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace "com.helloworld"
+    namespace "com.example.arcanechess"
     defaultConfig {
-        applicationId "com.helloworld"
+        applicationId "com.arcanechess.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
@@ -129,3 +129,7 @@ dependencies {
 }
 
 apply from: file("../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"); applyNativeModulesAppBuildGradle(project)
+def easBuildGradle = file("./eas-build.gradle")
+if (easBuildGradle.exists()) {
+    apply from: easBuildGradle
+}

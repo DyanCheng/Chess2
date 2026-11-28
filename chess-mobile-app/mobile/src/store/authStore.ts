@@ -10,6 +10,7 @@ interface AuthState {
   isHydrated: boolean;
   isLoading: boolean;
   userId: string | null;
+  isAdmin: boolean;
   email: string | null;
   username: string | null;
   error: string | null;
@@ -35,6 +36,7 @@ async function saveSession(session: Pick<AuthSessionResponse, 'accessToken' | 'r
       isAuthenticated: true,
       isGuest: false,
       userId: profile.data.id,
+      isAdmin: profile.data.isAdmin,
       email: profile.data.email,
       username: profile.data.username,
       error: null,
@@ -51,6 +53,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
   isHydrated: false,
   isLoading: false,
   userId: null,
+  isAdmin: false,
   email: null,
   username: null,
   error: null,
@@ -69,7 +72,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
         await authTokenStorage.deleteRefreshToken();
       }
       apiService.clearToken();
-      set({ isAuthenticated: false, userId: null, email: null, username: null });
+      set({ isAuthenticated: false, userId: null, isAdmin: false, email: null, username: null });
     } finally {
       set({ isHydrated: true });
     }
@@ -119,6 +122,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
       isAuthenticated: false,
       isGuest: false,
       userId: null,
+      isAdmin: false,
       email: null,
       username: null,
       error: null,

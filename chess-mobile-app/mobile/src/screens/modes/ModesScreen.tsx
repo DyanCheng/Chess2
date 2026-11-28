@@ -1,755 +1,278 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  StatusBar,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, LIGHT_COLORS } from '../../constants/arcane-colors';
-import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS, SHADOW } from '../../constants/arcane-theme';
-import { apiService, GameModeDefinition, RankScreenData } from '../../services/api/apiService';
+import { BORDER_RADIUS, FONT_SIZE, FONT_WEIGHT, SPACING } from '../../constants/arcane-theme';
+import { apiService, RankScreenData } from '../../services/api/apiService';
 import { useAuthStore } from '../../store/authStore';
 import { useArcaneThemeStore } from '../../store/arcaneThemeStore';
+import { ThemeToggleButton } from '../../components/common/ThemeToggleButton';
 
-type MatchmakingNavigationOptions = {
-  queueType: 'RANKED' | 'CASUAL';
-  timeControlId: string;
-  gameModeCode: string;
-};
-
-// ============================================================
-// THEME (Dark / Light)
-// ============================================================
+const LOGO = require('../../assets/images/arcane-chess-logo.png');
 type Palette = typeof COLORS;
-const ThemeContext = React.createContext<{
-  isDark: boolean;
-  toggle: () => void;
-  colors: Palette;
-  styles: ReturnType<typeof makeStyles>;
-  rank: RankScreenData | null;
-  onNavigate?: (id: string, params?: MatchmakingNavigationOptions) => void;
-} | null>(null);
-const useTheme = () => React.useContext(ThemeContext)!;
+type QueueType = 'RANKED' | 'CASUAL';
+type Props = {
+  onNavigate?: (id: string, params?: {
+    queueType: QueueType;
+    timeControlId: string;
+    gameModeCode: 'STANDARD';
+  }) => void;
+};
 
-// ============================================================
-// DATA
-// ============================================================
 const TIME_CONTROLS = [
-  { id: 'bullet', label: 'Bullet', time: '1m | 0s' },
-  { id: 'blitz', label: '⚡ Blitz', time: '3m | 2s' },
-  { id: 'rapid', label: 'Rapid', time: '10m | 0s' },
-  { id: 'classic', label: 'Cổ Điển', time: '30m | 0s' },
-];
+  { id: 'bullet', title: '1 + 0', subtitle: 'Bullet' },
+  { id: 'blitz', title: '3 + 2', subtitle: 'Blitz' },
+  { id: 'rapid', title: '10 + 0', subtitle: 'Rapid' },
+  { id: 'classic', title: '30 + 0', subtitle: 'Cổ điển' },
+] as const;
 
-const MODE_PRESENTATION: Record<string, { tag: string; tagColor: string; tint: string }> = {
-  FOG_OF_WAR: { tag: 'CHIẾN THUẬT', tagColor: COLORS.accentRed, tint: '#1B2A4A' },
-  BOSS_HUNT: { tag: 'PVE', tagColor: COLORS.primary, tint: '#3A2410' },
-  MAGIC_WAR: { tag: 'PVP & PVE', tagColor: COLORS.secondary, tint: '#3A1A4A' },
-  FOUR_SEASONS: { tag: 'PVP', tagColor: COLORS.accentGreen, tint: '#123A3A' },
-};
-
-const SERVER_READY_MODE_CODES = new Set(['STANDARD']);
-
-const BOTS = [
-  { id: 1, name: 'Tập Sự', sub: 'Bot 600 ELO' },
-  { id: 2, name: 'Chiến Binh', sub: 'Bot 1200 ELO' },
-  { id: 3, name: 'Kiện Tướng', sub: 'Bot 1800 ELO' },
-  { id: 4, name: 'Stockfish Pro', sub: 'Bot 2500+ ELO' },
-];
-
-// ============================================================
-// HEADER
-// ============================================================
-const Header = () => {
-  const { styles, isDark, toggle } = useTheme();
-  const username = useAuthStore(state => state.username);
-  const isAuthenticated = useAuthStore(state => state.isAuthenticated);
-  const displayName = isAuthenticated ? username || 'Tài khoản' : 'Khách';
-  const initials = displayName.slice(0, 2).toUpperCase();
-  return (
-  <View style={styles.header}>
-    <View style={styles.row}>
-      <View style={styles.logoBox}><Text style={styles.logoIcon}>♚</Text></View>
-      <Text style={styles.logoText}>ARCANE CHESS</Text>
-    </View>
-    <View style={styles.row}>
-      <View style={styles.pill}><Text style={styles.pillText} numberOfLines={1}>{displayName}</Text></View>
-      <TouchableOpacity style={styles.iconBtn} onPress={toggle}>
-        <Text>{isDark ? '☀️' : '🌙'}</Text>
-      </TouchableOpacity>
-      <View style={styles.headerAvatar}><Text style={styles.headerAvatarText}>{initials}</Text></View>
-    </View>
-  </View>
-  );
-};
-
-// ============================================================
-// TITLE BAR
-// ============================================================
-const TitleBar = () => {
-  const { styles, rank } = useTheme();
-  return (
-  <View style={styles.titleBar}>
-    <View style={styles.row}>
-      <View style={styles.shieldBox}><Text style={{ fontSize: 18 }}>🛡️</Text></View>
-      <View>
-        <Text style={styles.eyebrow}>ĐẤU TRƯỜNG TRÍ TUỆ</Text>
-        <Text style={styles.pageTitle}>CHẾ ĐỘ CHIẾN ĐẤU</Text>
-      </View>
-    </View>
-    <View style={styles.eloPill}>
-      <Text style={styles.eloPillText}>
-        {rank ? `🏆 ${rank.rank.rankPoints.toLocaleString()} ĐIỂM` : '🏆 RANK CHUNG'}
-      </Text>
-    </View>
-  </View>
-  );
-};
-
-// ============================================================
-// RANKED CARD
-// ============================================================
-const RankedCard = ({
-  rankLoading,
-  rankError,
-  onRetryRank,
-  selectedTimeControl,
-  onSelectTimeControl,
-  selectedModeCode,
-  selectedModeName,
-  modePlayable,
-}: {
-  rankLoading: boolean;
-  rankError: string | null;
-  onRetryRank: () => void;
-  selectedTimeControl: string;
-  onSelectTimeControl: (id: string) => void;
-  selectedModeCode: string;
-  selectedModeName: string;
-  modePlayable: boolean;
-}) => {
-  const { styles, onNavigate, rank } = useTheme();
-  const isAuthenticated = useAuthStore(state => state.isAuthenticated);
-  const wins = rank?.rank.wins ?? 0;
-  const losses = rank?.rank.losses ?? 0;
-  const draws = rank?.rank.draws ?? 0;
-  const total = wins + losses + draws;
-  const winRate = total > 0 ? `${((wins / total) * 100).toFixed(1)}%` : '—';
-
-  return (
-    <View style={styles.rankedCard}>
-      <View style={styles.rankedTop}>
-        <View style={styles.row}>
-          <View style={styles.rankAvatar}>
-            <Text style={{ fontSize: 22 }}>♚</Text>
-            {rank && (
-              <View style={styles.rankAvatarTag}>
-                <Text style={styles.rankAvatarTagText}>{rank.rank.tier.code}</Text>
-              </View>
-            )}
-          </View>
-          <View style={{ marginLeft: SPACING.md }}>
-            <Text style={styles.rankName}>
-              {rankLoading ? 'Đang tải rank...' : rank?.rank.tier.name ?? (isAuthenticated ? 'Chưa có rank' : 'Chế độ khách')}
-            </Text>
-            <Text style={styles.rankSub}>
-              {rank ? `${rank.season.name} • Rank chung mọi chế độ` : 'Đăng nhập để xem rank và chơi PvP'}
-            </Text>
-          </View>
-        </View>
-        <Text style={styles.streakValue}>{rank ? `${rank.rank.rankPoints} điểm` : '—'}</Text>
-      </View>
-
-      <View style={styles.statsRow}>
-        <View style={styles.statItem}>
-          <Text style={styles.statLabel}>TỈ LỆ THẮNG</Text>
-          <Text style={styles.statValue}>{winRate}</Text>
-        </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={styles.statLabel}>THẮNG / THUA</Text>
-          <Text style={styles.statValue}>{rank ? `${wins} / ${losses}` : '—'}</Text>
-        </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={styles.statLabel}>HÒA</Text>
-          <Text style={[styles.statValue, { color: COLORS.accentGreen }]}>{rank ? draws : '—'}</Text>
-        </View>
-      </View>
-
-      {rankError && (
-        <TouchableOpacity onPress={onRetryRank} style={styles.inlineError}>
-          <Text style={styles.inlineErrorText}>{rankError} · Nhấn để thử lại</Text>
-        </TouchableOpacity>
-      )}
-
-      <Text style={styles.chooseLabel}>CHỌN THỂ THỨC ĐỒNG HỒ</Text>
-      <View style={styles.timeRow}>
-        {TIME_CONTROLS.map(t => {
-          const active = selectedTimeControl === t.id;
-          return (
-            <TouchableOpacity
-              key={t.id}
-              style={[styles.timeBtn, active && styles.timeBtnActive]}
-              onPress={() => onSelectTimeControl(t.id)}
-            >
-              <Text style={[styles.timeLabel, active && { color: COLORS.primary }]}>{t.label}</Text>
-              <Text style={[styles.timeValue, active && { color: COLORS.textPrimary }]}>{t.time}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      <View style={styles.liveRow}>
-        <View style={styles.row}>
-          <View style={styles.liveDot} />
-          <Text style={styles.liveText}>Ghép trận cùng bậc rank</Text>
-        </View>
-        <Text style={styles.liveText}>{selectedModeName}</Text>
-      </View>
-
-      <TouchableOpacity
-        style={[styles.findBtn, (rankLoading || !modePlayable) && styles.disabledButton]}
-        activeOpacity={0.85}
-        disabled={rankLoading || !modePlayable}
-        onPress={() => {
-          if (!isAuthenticated) {
-            onNavigate?.('login');
-          } else if (rank) {
-            onNavigate?.('matchmaking', {
-              queueType: 'RANKED',
-              timeControlId: selectedTimeControl,
-              gameModeCode: selectedModeCode,
-            });
-          } else {
-            onRetryRank();
-          }
-        }}
-      >
-        <Text style={styles.findText}>
-          {rankLoading
-            ? 'ĐANG TẢI RANK...'
-            : !modePlayable
-              ? 'LUẬT CHẾ ĐỘ ĐANG HOÀN THIỆN'
-            : rank
-              ? '⚔️  TÌM TRẬN XẾP HẠNG  ›'
-              : isAuthenticated
-                ? 'THỬ TẢI LẠI RANK'
-                : 'ĐĂNG NHẬP ĐỂ XẾP HẠNG'}
-        </Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={[styles.casualButton, !modePlayable && styles.disabledButton]}
-        activeOpacity={0.75}
-        disabled={!modePlayable}
-        onPress={() => onNavigate?.('matchmaking', {
-          queueType: 'CASUAL',
-          timeControlId: selectedTimeControl,
-          gameModeCode: selectedModeCode,
-        })}
-      >
-        <Text style={styles.casualButtonText}>
-          {modePlayable ? 'Chơi thường · không tính điểm rank' : 'Chế độ chưa thể vào trận'}
-        </Text>
-      </TouchableOpacity>
-    </View>
-  );
-};
-
-// ============================================================
-// VARIANTS
-// ============================================================
-const VariantsSection = ({
-  modes,
-  loading,
-  error,
-  selectedModeCode,
-  onSelect,
-  onRetry,
-}: {
-  modes: GameModeDefinition[];
-  loading: boolean;
-  error: string | null;
-  selectedModeCode: string;
-  onSelect: (code: string) => void;
-  onRetry: () => void;
-}) => {
-  const { styles, colors } = useTheme();
-  return (
-  <View style={styles.section}>
-    <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle}>✦ Biến Thể Ma Thuật</Text>
-      <Text style={styles.sectionAction}>{loading ? 'ĐANG TẢI' : `${modes.length} CHẾ ĐỘ`}</Text>
-    </View>
-    {loading && modes.length === 0 ? (
-      <ActivityIndicator color={colors.primary} />
-    ) : error && modes.length === 0 ? (
-      <TouchableOpacity onPress={onRetry} style={styles.inlineError}>
-        <Text style={styles.inlineErrorText}>{error} · Nhấn để thử lại</Text>
-      </TouchableOpacity>
-    ) : modes.length === 0 ? (
-      <View style={styles.emptyState}>
-        <Text style={styles.variantDesc}>Chưa có chế độ nào được mở trong mùa hiện tại.</Text>
-      </View>
-    ) : (
-      <View style={styles.grid}>
-        {modes.map(mode => {
-          const presentation = MODE_PRESENTATION[mode.code] ?? {
-            tag: 'CHẾ ĐỘ',
-            tagColor: COLORS.primary,
-            tint: '#243044',
-          };
-          const preview = mode.demoPreview;
-          const selected = selectedModeCode === mode.code;
-          const modePlayable = SERVER_READY_MODE_CODES.has(mode.code);
-          return (
-            <View key={mode.id} style={[styles.variantCard, selected && styles.variantCardSelected]}>
-              <View style={[styles.variantArt, { backgroundColor: presentation.tint }]}>
-                <Text style={styles.variantEmoji}>♞</Text>
-                <View style={[styles.variantTag, { backgroundColor: presentation.tagColor }]}>
-                  <Text style={styles.variantTagText}>{presentation.tag}</Text>
-                </View>
-              </View>
-              <View style={styles.variantBody}>
-                <Text style={styles.variantTitle}>{mode.name}</Text>
-                <Text style={styles.variantDesc} numberOfLines={3}>
-                  {mode.description || 'Chế độ chơi do máy chủ quản lý.'}
-                </Text>
-                <View style={styles.variantFooter}>
-                  <Text style={styles.variantPlayers} numberOfLines={1}>
-                    {preview ? `Minh họa: ${preview.displayName} · ${preview.tierName}` : 'Không có rank minh họa'}
-                  </Text>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => onSelect(mode.code)}
-                  >
-                    <Text style={styles.variantJoin}>{selected ? 'ĐÃ CHỌN' : 'CHỌN →'}</Text>
-                  </TouchableOpacity>
-                </View>
-                {preview && (
-                  <Text style={styles.demoLabel}>
-                    Demo · {preview.rankPoints.toLocaleString()} điểm · {preview.wins}T/{preview.losses}B/{preview.draws}H
-                  </Text>
-                )}
-                {!modePlayable && (
-                  <Text style={styles.demoLabel}>Luật phía máy chủ đang được triển khai</Text>
-                )}
-              </View>
-            </View>
-          );
-        })}
-      </View>
-    )}
-    {error && modes.length > 0 && (
-      <TouchableOpacity onPress={onRetry} style={styles.inlineError}>
-        <Text style={styles.inlineErrorText}>Không thể làm mới danh sách. Nhấn để thử lại.</Text>
-      </TouchableOpacity>
-    )}
-  </View>
-  );
-};
-
-// ============================================================
-// PRACTICE & FRIENDS
-// ============================================================
-const PracticeSection = () => {
-  const { styles, colors, onNavigate } = useTheme();
-  const [bot, setBot] = useState(3);
-
-  return (
-    <View style={styles.section}>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>🎒 Luyện Tập & Bạn Bè</Text>
-        <Text style={styles.sectionAction}>KHÔNG TÍNH ELO</Text>
-      </View>
-
-      <View style={styles.panel}>
-        <View style={styles.row}>
-          <View style={styles.panelIcon}><Text>🤖</Text></View>
-          <View style={{ marginLeft: SPACING.md, flex: 1 }}>
-            <Text style={styles.panelTitle}>Chơi Với Máy Ma Thuật</Text>
-            <Text style={styles.panelSub}>Luyện tập chiến thuật cùng các linh hồn AI cổ đại</Text>
-          </View>
-        </View>
-
-        <View style={styles.botGrid}>
-          {BOTS.map(b => {
-            const active = bot === b.id;
-            return (
-              <TouchableOpacity
-                key={b.id}
-                style={[styles.botItem, active && styles.botItemActive]}
-                onPress={() => setBot(b.id)}
-              >
-                <View style={[styles.botNum, active && styles.botNumActive]}>
-                  <Text style={[styles.botNumText, active && { color: '#1A1205' }]}>{b.id}</Text>
-                </View>
-                <View>
-                  <Text style={[styles.botName, active && { color: COLORS.primary }]}>{b.name}</Text>
-                  <Text style={styles.botSub}>{b.sub}</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <TouchableOpacity style={styles.botBtn} onPress={() => onNavigate?.(`bot:${bot}`)}>
-          <Text style={styles.botBtnText}>⚙️  CHỌN CẤP ĐỘ & VÀO ĐẤU</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={[styles.panel, { marginTop: SPACING.md }]}>
-        <View style={styles.row}>
-          <View style={styles.panelIcon}><Text>🚪</Text></View>
-          <View style={{ marginLeft: SPACING.md, flex: 1 }}>
-            <Text style={styles.panelTitle}>Phòng Tùy Chỉnh (Lobby)</Text>
-            <Text style={styles.panelSub}>Tạo đấu trường riêng hoặc tham gia cùng bạn bè</Text>
-          </View>
-        </View>
-
-        <View style={styles.lobbyRow}>
-          <TouchableOpacity
-            style={[styles.createBtn, styles.disabledButton]}
-            disabled
-            accessibilityState={{ disabled: true }}
-          >
-            <Text style={styles.createBtnText}>Phòng tùy chỉnh sắp ra mắt</Text>
-          </TouchableOpacity>
-          <View style={styles.pinBox}>
-            <TextInput
-              style={styles.pinInput}
-              placeholder="Mã PIN (sắp ra mắt)"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="number-pad"
-              maxLength={6}
-              editable={false}
-            />
-            <TouchableOpacity style={[styles.pinBtn, styles.disabledButton]} disabled>
-              <Text style={styles.pinBtnText}>Vào</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={styles.spectatorRow}>
-          <Text style={styles.spectatorText}>
-            Chế độ khán giả sẽ khả dụng khi phòng tùy chỉnh được triển khai.
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
-};
-
-// ============================================================
-// SCREEN
-// ============================================================
-const ModesScreen = ({
-  onNavigate,
-}: {
-  onNavigate?: (id: string, params?: MatchmakingNavigationOptions) => void;
-}) => {
+const ModesScreen: React.FC<Props> = ({ onNavigate }) => {
   const isDark = useArcaneThemeStore(state => state.isDark);
   const toggleTheme = useArcaneThemeStore(state => state.toggleTheme);
   const isAuthenticated = useAuthStore(state => state.isAuthenticated);
   const [rank, setRank] = useState<RankScreenData | null>(null);
   const [rankLoading, setRankLoading] = useState(false);
   const [rankError, setRankError] = useState<string | null>(null);
-  const [modes, setModes] = useState<GameModeDefinition[]>([]);
-  const [modesLoading, setModesLoading] = useState(false);
-  const [modesError, setModesError] = useState<string | null>(null);
-  const [selectedTimeControl, setSelectedTimeControl] = useState('blitz');
-  const [selectedModeCode, setSelectedModeCode] = useState('STANDARD');
-  const mountedRef = useRef(false);
-  const modesRequestRef = useRef(0);
-  const rankRequestRef = useRef(0);
+  const [timeControlId, setTimeControlId] = useState('blitz');
   const colors: Palette = isDark ? COLORS : LIGHT_COLORS;
-  const styles = React.useMemo(() => makeStyles(colors), [isDark]);
-  const loadModes = useCallback(async () => {
-    const requestId = ++modesRequestRef.current;
-    setModesLoading(true);
-    setModesError(null);
-    const response = await apiService.getActiveModes();
-    if (!mountedRef.current || requestId !== modesRequestRef.current) return;
-    if (response.error || !response.data) {
-      setModesError(response.error || 'Không tải được chế độ chơi');
-    } else {
-      const availableModes = response.data.modes;
-      setModes(availableModes);
-      setSelectedModeCode(current =>
-        current === 'STANDARD' || availableModes.some(mode => mode.code === current)
-          ? current
-          : 'STANDARD',
-      );
-    }
-    setModesLoading(false);
-  }, []);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const loadRank = useCallback(async () => {
-    const requestId = ++rankRequestRef.current;
     if (!isAuthenticated) {
       setRank(null);
       setRankError(null);
-      setRankLoading(false);
       return;
     }
     setRankLoading(true);
     setRankError(null);
-    const response = await apiService.getMyRank();
-    if (!mountedRef.current || requestId !== rankRequestRef.current) return;
-    if (response.error || !response.data) {
-      setRank(null);
-      setRankError(response.error || 'Không tải được rank');
-    } else {
-      setRank(response.data);
+    try {
+      const response = await apiService.getMyRank();
+      if (response.error || !response.data) {
+        setRankError(response.error || 'Không tải được xếp hạng.');
+        setRank(null);
+      } else {
+        setRank(response.data);
+      }
+    } finally {
+      setRankLoading(false);
     }
-    setRankLoading(false);
   }, [isAuthenticated]);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    void loadModes();
-    return () => {
-      mountedRef.current = false;
-    };
-  }, [loadModes]);
+  useEffect(() => { void loadRank(); }, [loadRank]);
 
-  useEffect(() => {
-    void loadRank();
-  }, [loadRank]);
+  const openMatchmaking = (queueType: QueueType) => {
+    onNavigate?.('matchmaking', { queueType, timeControlId, gameModeCode: 'STANDARD' });
+  };
 
-  const ctx = React.useMemo(
-    () => ({ isDark, toggle: toggleTheme, colors, styles, onNavigate, rank }),
-    [isDark, toggleTheme, colors, styles, onNavigate, rank],
-  );
-  const selectedModeName = modes.find(mode => mode.code === selectedModeCode)?.name ?? 'Cờ tiêu chuẩn';
-  const modePlayable = SERVER_READY_MODE_CODES.has(selectedModeCode);
+  const handleRanked = () => {
+    if (rank) openMatchmaking('RANKED');
+    else if (isAuthenticated) void loadRank();
+    else onNavigate?.('login');
+  };
 
   return (
-    <ThemeContext.Provider value={ctx}>
-      <View style={styles.container}>
-        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.backgroundDark} />
-        <Header />
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <TitleBar />
-          <RankedCard
-            rankLoading={rankLoading}
-            rankError={rankError}
-            onRetryRank={() => void loadRank()}
-            selectedTimeControl={selectedTimeControl}
-            onSelectTimeControl={setSelectedTimeControl}
-            selectedModeCode={selectedModeCode}
-            selectedModeName={selectedModeName}
-            modePlayable={modePlayable}
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <Image source={LOGO} style={styles.logo} accessibilityLabel="Arcane Chess" />
+          <View style={styles.headerCopy}>
+            <Text style={styles.eyebrow}>ARCANE CHESS</Text>
+            <Text style={styles.title}>Chọn cách chơi</Text>
+            <Text style={styles.intro}>Một ván nhanh hay một trận cùng bạn bè?</Text>
+          </View>
+          <ThemeToggleButton />
+        </View>
+
+        <View style={styles.rankLine}>
+          <View style={styles.rankMark}><Text style={styles.rankMarkText}>R</Text></View>
+          <View style={styles.rankCopy}>
+            <Text style={styles.rankTitle} numberOfLines={1}>
+              {rankLoading ? 'Đang tải xếp hạng…' : rank?.rank.tier.name ?? (isAuthenticated ? 'Chưa xếp hạng' : 'Chế độ khách')}
+            </Text>
+            <Text style={styles.rankSub} numberOfLines={1}>
+              {rank ? rank.season.name : isAuthenticated ? 'Thành tích mùa giải' : 'Đăng nhập để lưu thành tích'}
+            </Text>
+          </View>
+          {rankLoading ? <ActivityIndicator size="small" color={colors.primary} /> : (
+            <Text style={styles.rankPoints}>{rank ? rank.rank.rankPoints.toLocaleString('vi-VN') : '—'}</Text>
+          )}
+        </View>
+        {rankError && (
+          <Pressable accessibilityRole="button" onPress={() => void loadRank()} style={styles.rankError}>
+            <Text style={styles.rankErrorText}>{rankError}  ·  Thử lại</Text>
+          </Pressable>
+        )}
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Đấu trực tuyến</Text>
+          <Text style={styles.sectionHint}>Chọn thời lượng ván</Text>
+        </View>
+        <View style={styles.timeGroup}>
+          {TIME_CONTROLS.map((control, index) => {
+            const selected = control.id === timeControlId;
+            return (
+              <Pressable
+                key={control.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => setTimeControlId(control.id)}
+                style={({ pressed }) => [
+                  styles.timeOption,
+                  index > 0 && styles.timeDivider,
+                  selected && styles.timeSelected,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.timeTitle, selected && styles.timeTextSelected]}>{control.title}</Text>
+                <Text style={[styles.timeSubtitle, selected && styles.timeTextSelected]}>{control.subtitle}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => openMatchmaking('CASUAL')}
+          style={({ pressed }) => [styles.findButton, pressed && styles.findButtonPressed]}
+        >
+          <View style={styles.findButtonCopy}>
+            <Text style={styles.findButtonTitle}>Tìm đối thủ</Text>
+            <Text style={styles.findButtonSubtitle}>Ghép trận thường · {TIME_CONTROLS.find(item => item.id === timeControlId)?.subtitle}</Text>
+          </View>
+          <Text style={styles.findArrow}>›</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={handleRanked}
+          style={({ pressed }) => [styles.rankedRow, pressed && styles.pressed]}
+        >
+          <View style={styles.rankedMark}><Text style={styles.rankedMarkText}>♜</Text></View>
+          <View style={styles.rankCopy}>
+            <Text style={styles.rankedTitle}>Đấu xếp hạng</Text>
+            <Text style={styles.rankedSub}>Tích điểm và leo hạng mùa này</Text>
+          </View>
+          <Text style={styles.rowArrow}>›</Text>
+        </Pressable>
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Chơi cùng nhau</Text>
+          <Text style={styles.sectionHint}>Bạn bè hoặc cùng thiết bị</Text>
+        </View>
+        <View style={styles.actionGroup}>
+          <ActionRow
+            styles={styles}
+            badgeTone={colors.primary}
+            badge="2P"
+            title="Hai người, một máy"
+            detail="Luân phiên đi quân trên cùng bàn cờ"
+            onPress={() => onNavigate?.('local-game')}
           />
-          <VariantsSection
-            modes={modes}
-            loading={modesLoading}
-            error={modesError}
-            selectedModeCode={selectedModeCode}
-            onSelect={setSelectedModeCode}
-            onRetry={() => void loadModes()}
+          <View style={styles.rowSeparator} />
+          <ActionRow
+            styles={styles}
+            badgeTone={colors.secondary}
+            badge="ID"
+            title="Phòng bạn bè"
+            detail="Tạo phòng hoặc nhập mã để tham gia"
+            onPress={() => onNavigate?.('friend-room')}
           />
-          <PracticeSection />
-          <View style={{ height: 100 }} />
-        </ScrollView>
-      </View>
-    </ThemeContext.Provider>
+        </View>
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Luyện tập</Text>
+          <Text style={styles.sectionHint}>Chơi một mình</Text>
+        </View>
+        <View style={styles.actionGroup}>
+          <ActionRow
+            styles={styles}
+            badgeTone={colors.accent}
+            badge="♞"
+            title="Đấu với máy"
+            detail="Tập luyện trước khi vào trận"
+            onPress={() => onNavigate?.('bot:3')}
+          />
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 };
 
-// `COLORS` param intentionally shadows the import so styles follow the active theme.
-const makeStyles = (COLORS: Palette) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  scrollContent: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.md },
-  row: { flexDirection: 'row', alignItems: 'center' },
+type ActionRowProps = {
+  styles: ReturnType<typeof makeStyles>;
+  badge: string;
+  badgeTone: string;
+  title: string;
+  detail: string;
+  onPress: () => void;
+};
 
-  // header
-  header: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md, paddingTop: SPACING.xxl + 20,
-    backgroundColor: COLORS.backgroundDark, borderBottomWidth: 1, borderBottomColor: COLORS.border,
-  },
-  logoBox: {
-    width: 34, height: 34, borderRadius: BORDER_RADIUS.sm, backgroundColor: COLORS.backgroundCard,
-    borderWidth: 1, borderColor: COLORS.primary, justifyContent: 'center', alignItems: 'center', marginRight: SPACING.sm,
-  },
-  logoIcon: { fontSize: 18, color: COLORS.primary },
-  logoText: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.extrabold, color: COLORS.primary, letterSpacing: 1.5 },
-  pill: {
-    backgroundColor: COLORS.backgroundCard, borderRadius: BORDER_RADIUS.full, borderWidth: 1,
-    borderColor: COLORS.accent + '55', paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, marginRight: SPACING.sm,
-  },
-  pillText: { fontSize: FONT_SIZE.xs, color: COLORS.accent, fontWeight: FONT_WEIGHT.bold },
-  iconBtn: {
-    width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.backgroundCard,
-    justifyContent: 'center', alignItems: 'center', marginRight: SPACING.sm,
-  },
-  headerAvatar: {
-    width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.secondary,
-    borderWidth: 2, borderColor: COLORS.primary, justifyContent: 'center', alignItems: 'center',
-  },
-  headerAvatarText: { fontSize: 10, color: '#FFF', fontWeight: FONT_WEIGHT.bold },
+const ActionRow: React.FC<ActionRowProps> = ({ styles, badge, badgeTone, title, detail, onPress }) => (
+  <Pressable
+    accessibilityRole="button"
+    onPress={onPress}
+    style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
+  >
+    <View style={[styles.actionBadge, { backgroundColor: `${badgeTone}18`, borderColor: `${badgeTone}44` }]}><Text style={[styles.actionBadgeText, { color: badgeTone }]}>{badge}</Text></View>
+    <View style={styles.actionCopy}>
+      <Text style={styles.actionTitle}>{title}</Text>
+      <Text style={styles.actionDetail}>{detail}</Text>
+    </View>
+    <Text style={styles.rowArrow}>›</Text>
+  </Pressable>
+);
 
-  // title
-  titleBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.lg },
-  shieldBox: {
-    width: 38, height: 38, borderRadius: BORDER_RADIUS.md, backgroundColor: COLORS.backgroundCard,
-    borderWidth: 1, borderColor: COLORS.border, justifyContent: 'center', alignItems: 'center', marginRight: SPACING.md,
-  },
-  eyebrow: { fontSize: 9, color: COLORS.primary, letterSpacing: 1, fontWeight: FONT_WEIGHT.semibold },
-  pageTitle: { fontSize: FONT_SIZE.xl, color: COLORS.textPrimary, fontWeight: FONT_WEIGHT.extrabold },
-  eloPill: {
-    backgroundColor: COLORS.backgroundCard, borderRadius: BORDER_RADIUS.full, borderWidth: 1,
-    borderColor: COLORS.primary + '40', paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
-  },
-  eloPillText: { fontSize: FONT_SIZE.xs, color: COLORS.primary, fontWeight: FONT_WEIGHT.bold },
-
-  // ranked
-  rankedCard: {
-    backgroundColor: COLORS.backgroundCard, borderRadius: BORDER_RADIUS.xl, padding: SPACING.lg,
-    borderWidth: 1, borderColor: COLORS.border, marginBottom: SPACING.xl, ...SHADOW.md,
-  },
-  rankedTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.lg },
-  rankAvatar: {
-    width: 52, height: 52, borderRadius: 26, backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 2, borderColor: COLORS.rankPlatinum, justifyContent: 'center', alignItems: 'center',
-  },
-  rankAvatarTag: {
-    position: 'absolute', bottom: -8, backgroundColor: COLORS.rankPlatinum,
-    borderRadius: BORDER_RADIUS.xs, paddingHorizontal: 4, paddingVertical: 1,
-  },
-  rankAvatarTagText: { fontSize: 7, fontWeight: FONT_WEIGHT.extrabold, color: '#0D0D14' },
-  rankName: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold, color: COLORS.textPrimary },
-  rankSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted, marginTop: 2 },
-  streakBox: { alignItems: 'flex-end' },
-  streakLabel: { fontSize: 9, color: COLORS.textMuted, letterSpacing: 1 },
-  streakValue: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.extrabold, color: COLORS.primary, marginTop: 2 },
-
-  statsRow: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surface,
-    borderRadius: BORDER_RADIUS.md, paddingVertical: SPACING.md, marginBottom: SPACING.lg,
-  },
-  statItem: { flex: 1, alignItems: 'center' },
-  statLabel: { fontSize: 9, color: COLORS.textMuted, marginBottom: 4, letterSpacing: 0.5 },
-  statValue: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.bold, color: COLORS.textPrimary },
-  statDivider: { width: 1, height: 28, backgroundColor: COLORS.border },
-
-  chooseLabel: { fontSize: 10, color: COLORS.textMuted, letterSpacing: 1, marginBottom: SPACING.sm, fontWeight: FONT_WEIGHT.semibold },
-  timeRow: { flexDirection: 'row', gap: 6, marginBottom: SPACING.md },
-  timeBtn: {
-    flex: 1, paddingVertical: SPACING.sm + 2, borderRadius: BORDER_RADIUS.md, backgroundColor: COLORS.surface,
-    alignItems: 'center', borderWidth: 1.5, borderColor: 'transparent',
-  },
-  timeBtnActive: { backgroundColor: COLORS.surfaceElevated, borderColor: COLORS.primary },
-  timeLabel: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, color: COLORS.textSecondary, marginBottom: 2 },
-  timeValue: { fontSize: 10, color: COLORS.textMuted },
-
-  liveRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.accent, marginRight: 6 },
-  liveText: { fontSize: 10, color: COLORS.textMuted },
-  findBtn: {
-    backgroundColor: COLORS.primary, borderRadius: BORDER_RADIUS.lg, paddingVertical: SPACING.lg,
-    alignItems: 'center', ...SHADOW.gold,
-  },
-  disabledButton: { opacity: 0.55 },
-  findText: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.extrabold, color: '#1A1205', letterSpacing: 1 },
-  casualButton: { alignItems: 'center', paddingVertical: SPACING.md },
-  casualButtonText: { color: COLORS.textSecondary, fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
-  inlineError: {
-    backgroundColor: COLORS.accentRed + '14', borderRadius: BORDER_RADIUS.md,
-    padding: SPACING.md, marginBottom: SPACING.md,
-  },
-  inlineErrorText: { color: COLORS.accentRed, fontSize: FONT_SIZE.sm },
-
-  // sections
-  section: { marginBottom: SPACING.xl },
-  emptyState: {
-    backgroundColor: COLORS.backgroundCard, borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.lg, borderWidth: 1, borderColor: COLORS.border,
-  },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
-  sectionTitle: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold, color: COLORS.textPrimary },
-  sectionAction: { fontSize: 10, fontWeight: FONT_WEIGHT.bold, color: COLORS.primary, letterSpacing: 0.5 },
-
-  // variants
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: SPACING.md },
-  variantCard: {
-    width: '48%', backgroundColor: COLORS.backgroundCard, borderRadius: BORDER_RADIUS.lg,
-    borderWidth: 1, borderColor: COLORS.border, overflow: 'hidden',
-  },
-  variantCardSelected: { borderColor: COLORS.primary },
-  variantArt: { height: 84, justifyContent: 'center', alignItems: 'center' },
-  variantEmoji: { fontSize: 40, color: 'rgba(255,255,255,0.35)' },
-  variantTag: {
-    position: 'absolute', top: 8, left: 8, borderRadius: BORDER_RADIUS.xs,
-    paddingHorizontal: 6, paddingVertical: 2,
-  },
-  variantTagText: { fontSize: 8, fontWeight: FONT_WEIGHT.extrabold, color: '#FFF' },
-  variantBody: { padding: SPACING.md },
-  variantTitle: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.bold, color: COLORS.textPrimary, marginBottom: 4 },
-  variantDesc: { fontSize: 10, color: COLORS.textMuted, lineHeight: 14, minHeight: 42 },
-  variantFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: SPACING.sm },
-  variantPlayers: { fontSize: 10, color: COLORS.textMuted },
-  variantJoin: { fontSize: 10, fontWeight: FONT_WEIGHT.extrabold, color: COLORS.primary },
-  demoLabel: { fontSize: 9, color: COLORS.textMuted, marginTop: SPACING.xs },
-
-  // panels
-  panel: {
-    backgroundColor: COLORS.backgroundCard, borderRadius: BORDER_RADIUS.lg, padding: SPACING.lg,
-    borderWidth: 1, borderColor: COLORS.border,
-  },
-  panelIcon: {
-    width: 36, height: 36, borderRadius: BORDER_RADIUS.sm, backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1, borderColor: COLORS.accent + '40', justifyContent: 'center', alignItems: 'center',
-  },
-  panelTitle: { fontSize: FONT_SIZE.md + 1, fontWeight: FONT_WEIGHT.bold, color: COLORS.textPrimary },
-  panelSub: { fontSize: 10, color: COLORS.textMuted, marginTop: 2 },
-  botGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: SPACING.sm, marginTop: SPACING.lg },
-  botItem: {
-    width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, padding: SPACING.sm + 2,
-    borderRadius: BORDER_RADIUS.md, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: 'transparent',
-  },
-  botItemActive: { borderColor: COLORS.primary + '80', backgroundColor: COLORS.primary + '12' },
-  botNum: {
-    width: 22, height: 22, borderRadius: 11, backgroundColor: COLORS.surfaceElevated,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  botNumActive: { backgroundColor: COLORS.primary },
-  botNumText: { fontSize: 11, fontWeight: FONT_WEIGHT.bold, color: COLORS.textSecondary },
-  botName: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, color: COLORS.textPrimary },
-  botSub: { fontSize: 9, color: COLORS.textMuted },
-  botBtn: {
-    marginTop: SPACING.md, paddingVertical: SPACING.md, borderRadius: BORDER_RADIUS.md,
-    backgroundColor: COLORS.surfaceElevated, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center',
-  },
-  botBtnText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, color: COLORS.textSecondary, letterSpacing: 0.5 },
-
-  lobbyRow: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.lg, alignItems: 'center' },
-  createBtn: {
-    flex: 1, paddingVertical: SPACING.md, borderRadius: BORDER_RADIUS.md, alignItems: 'center',
-    backgroundColor: COLORS.accent + '15', borderWidth: 1, borderColor: COLORS.accent + '55',
-  },
-  createBtnText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, color: COLORS.accent },
-  pinBox: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surface,
-    borderRadius: BORDER_RADIUS.md, borderWidth: 1, borderColor: COLORS.border, paddingLeft: SPACING.sm,
-  },
-  pinInput: { flex: 1, fontSize: FONT_SIZE.xs, color: COLORS.textPrimary, paddingVertical: SPACING.sm },
-  pinBtn: {
-    backgroundColor: COLORS.primary, borderRadius: BORDER_RADIUS.sm, margin: 4,
-    paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
-  },
-  pinBtnText: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.extrabold, color: '#1A1205' },
-  spectatorRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: SPACING.md,
-    backgroundColor: COLORS.surface, borderRadius: BORDER_RADIUS.md, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
-  },
-  spectatorText: { fontSize: FONT_SIZE.sm, color: COLORS.textSecondary },
-
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.background },
+  content: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: SPACING.xl, paddingTop: SPACING.xl, paddingBottom: SPACING.xxxl, gap: SPACING.md },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, marginBottom: SPACING.xs },
+  logo: { width: 54, height: 54, borderRadius: BORDER_RADIUS.md, borderWidth: 1, borderColor: colors.borderGold },
+  headerCopy: { flex: 1 },
+  eyebrow: { color: colors.primary, fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.bold, letterSpacing: 1.8 },
+  title: { color: colors.textPrimary, fontSize: FONT_SIZE.xxxl, lineHeight: 34, fontWeight: FONT_WEIGHT.bold, marginTop: 5 },
+  intro: { color: colors.textSecondary, fontSize: FONT_SIZE.sm, marginTop: 5 },
+  themeButton: { minWidth: 62, minHeight: 40, paddingHorizontal: SPACING.md, borderRadius: BORDER_RADIUS.full, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  themeButtonText: { color: colors.textSecondary, fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
+  pressed: { opacity: 0.68 },
+  rankLine: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.md, backgroundColor: colors.backgroundCard, borderRadius: BORDER_RADIUS.md, borderWidth: 1, borderColor: colors.border },
+  rankMark: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surfaceElevated, alignItems: 'center', justifyContent: 'center' },
+  rankMarkText: { color: colors.primary, fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.extrabold },
+  rankCopy: { flex: 1 },
+  rankTitle: { color: colors.textPrimary, fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold },
+  rankSub: { color: colors.textMuted, fontSize: FONT_SIZE.xs, marginTop: 3 },
+  rankPoints: { color: colors.primary, fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
+  rankError: { paddingHorizontal: SPACING.xs, paddingVertical: SPACING.xs },
+  rankErrorText: { color: colors.accentRed, fontSize: FONT_SIZE.xs },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: SPACING.md },
+  sectionTitle: { color: colors.textPrimary, fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
+  sectionHint: { color: colors.textMuted, fontSize: FONT_SIZE.xs },
+  timeGroup: { flexDirection: 'row', padding: 4, backgroundColor: colors.backgroundCard, borderRadius: BORDER_RADIUS.md, borderWidth: 1, borderColor: colors.border },
+  timeOption: { flex: 1, minWidth: 0, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: BORDER_RADIUS.sm, paddingHorizontal: 2 },
+  timeDivider: { borderLeftWidth: 1, borderLeftColor: colors.border },
+  timeSelected: { backgroundColor: colors.surfaceElevated, borderWidth: 1, borderColor: colors.primary + '88' },
+  timeTitle: { color: colors.textSecondary, fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold },
+  timeSubtitle: { color: colors.textMuted, fontSize: 9, marginTop: 2 },
+  timeTextSelected: { color: colors.primary },
+  findButton: { minHeight: 70, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACING.lg, borderRadius: BORDER_RADIUS.md, backgroundColor: colors.primary },
+  findButtonPressed: { backgroundColor: colors.primaryDark },
+  findButtonCopy: { flex: 1 },
+  findButtonTitle: { color: '#17130D', fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.extrabold },
+  findButtonSubtitle: { color: '#40321D', fontSize: FONT_SIZE.xs, marginTop: 3, fontWeight: FONT_WEIGHT.medium },
+  findArrow: { color: '#17130D', fontSize: 30, lineHeight: 32, marginLeft: SPACING.md },
+  rankedRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  rankedMark: { width: 34, height: 34, borderRadius: BORDER_RADIUS.sm, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  rankedMarkText: { color: colors.primary, fontSize: FONT_SIZE.lg },
+  rankedTitle: { color: colors.textPrimary, fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
+  rankedSub: { color: colors.textMuted, fontSize: FONT_SIZE.xs, marginTop: 3 },
+  actionGroup: { backgroundColor: colors.backgroundCard, borderRadius: BORDER_RADIUS.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  actionRow: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
+  actionBadge: { width: 42, height: 42, borderRadius: BORDER_RADIUS.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  actionBadgeText: { color: colors.primary, fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.extrabold },
+  actionCopy: { flex: 1 },
+  actionTitle: { color: colors.textPrimary, fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold },
+  actionDetail: { color: colors.textMuted, fontSize: FONT_SIZE.xs, lineHeight: 17, marginTop: 4 },
+  rowArrow: { color: colors.textMuted, fontSize: 25, lineHeight: 27, paddingLeft: SPACING.xs },
+  rowSeparator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: SPACING.md + 38 + SPACING.md },
 });
 
 export default ModesScreen;

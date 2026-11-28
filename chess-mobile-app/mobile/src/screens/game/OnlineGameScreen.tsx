@@ -1,26 +1,37 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Chess } from 'chess.js';
 import { Socket } from 'socket.io-client';
 import { ChessBoard } from '../../components/chess/ChessBoard';
 import { CardHand } from '../../components/cards/CardHand';
 import { SKILL_CARD_BY_ID } from '../../constants/skillCards';
-import { COLORS, SPACING } from '../../constants/theme';
+import { SPACING } from '../../constants/theme';
 import { RootStackParamList } from '../../navigation/types';
 import { getServerSocket } from '../../services/websocket/serverSocket';
 import { usePlayerStore } from '../../store/playerStore';
 import { BoardPosition, BoardState, ChessPiece, PieceType } from '../../types/chess';
 import { CardInHand } from '../../types/card';
 import { fromAlgebraic, toAlgebraic } from '../../utils/chessUtils';
+import { getFogMoveTargets } from '../../services/game/fogOfWar';
+import { useAppTheme } from '../../hooks/useAppTheme';
+import { AppIcon } from '../../components/common/AppIcon';
 
 type OnlineRoute = RouteProp<RootStackParamList, 'GamePvP'>;
 type OnlineNavigation = NativeStackNavigationProp<RootStackParamList>;
 
 interface ServerGameState {
   gameId: string;
-  fen: string;
+  fen?: string;
+  board?: BoardState;
+  fogOfWar?: boolean;
+  visibleSquares?: string[];
+  playerColor?: 'w' | 'b';
+  castlingRights?: string;
+  enPassantTarget?: string | null;
+  moveCount?: number;
   turn: 'w' | 'b';
   state: string;
   winner: 'w' | 'b' | 'draw' | null;
@@ -29,13 +40,21 @@ interface ServerGameState {
   blackTimeMs: number;
   ranked?: boolean;
   gameModeCode?: string | null;
-  modeConfig?: { timeControlId?: string | null };
+  modeConfig?: { timeControlId?: string | null; queueType?: string };
   drawOfferBy?: string | null;
   moves?: Array<{ from: string; to: string; playerId?: string; captured?: string }>;
   skillCardCounts?: { w: number; b: number };
   skillCardUsedThisTurn?: { w: boolean; b: boolean };
   lastSkillCardBy?: 'w' | 'b' | null;
   skillEffects?: Array<{ type: string; square?: string; movesRemaining: number }>;
+  hp?: { white: number; black: number };
+  hpMax?: { white: number; black: number };
+  bossState?: {
+    name: string;
+    maxHp: number;
+    lastAbility: { name: string; description: string; sequence: number } | null;
+  };
+  seasonState?: { current: string; round: number; label: string; effect: string };
 }
 
 interface ServerMatchReward {
@@ -105,6 +124,9 @@ interface PlayerPanelProps {
   time: string;
   isActive: boolean;
   isCurrentPlayer: boolean;
+  hp?: number;
+  hpMax?: number;
+  styles: ReturnType<typeof makeStyles>;
 }
 
 const PlayerPanel: React.FC<PlayerPanelProps> = ({
@@ -113,6 +135,9 @@ const PlayerPanel: React.FC<PlayerPanelProps> = ({
   time,
   isActive,
   isCurrentPlayer,
+  hp,
+  hpMax,
+  styles,
 }) => (
   <View style={[styles.playerPanel, isActive && styles.activePlayerPanel]}>
     <View style={[styles.playerBadge, isCurrentPlayer && styles.currentPlayerBadge]}>
@@ -123,6 +148,9 @@ const PlayerPanel: React.FC<PlayerPanelProps> = ({
       <Text style={styles.playerSubtext}>
         Quân {color === 'w' ? 'trắng' : 'đen'}{isActive ? ' · Đang đi' : ''}
       </Text>
+      {typeof hp === 'number' && typeof hpMax === 'number' && (
+        <Text style={styles.hpText}>♥ {hp} / {hpMax} HP</Text>
+      )}
     </View>
     <View style={[styles.clockBox, isActive && styles.activeClockBox]}>
       <Text style={[styles.clockText, isActive && styles.activeClockText]}>{time}</Text>
@@ -131,6 +159,8 @@ const PlayerPanel: React.FC<PlayerPanelProps> = ({
 );
 
 export const OnlineGameScreen: React.FC = () => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const route = useRoute<OnlineRoute>();
   const navigation = useNavigation<OnlineNavigation>();
   const { gameId, color, opponentId, playerId } = route.params;
@@ -290,16 +320,60 @@ export const OnlineGameScreen: React.FC = () => {
     return () => clearInterval(interval);
   }, [game?.fen, game?.state, game?.turn]);
 
-  const engine = useMemo(() => game ? new Chess(game.fen) : null, [game?.fen]);
-  const board = useMemo(() => game ? boardFromFen(game.fen) : null, [game?.fen]);
+  const isFogGame = game?.fogOfWar === true;
+  const isBossGame = game?.gameModeCode === 'BOSS_HUNT';
+  const isMagicWarGame = game?.gameModeCode === 'MAGIC_WAR';
+  const isPveGame = game?.modeConfig?.queueType === 'PVE';
+  const boardAccentColor = game?.gameModeCode === 'BOSS_HUNT'
+    ? '#B05A2A'
+    : game?.gameModeCode === 'MAGIC_WAR'
+      ? '#844CC4'
+      : game?.gameModeCode === 'FOUR_SEASONS'
+        ? ({
+          SPRING: '#398A65',
+          SUMMER: '#C4822E',
+          AUTUMN: '#A84B37',
+          WINTER: '#4B79B7',
+        }[game?.seasonState?.current ?? 'SPRING'])
+        : undefined;
+  const board = useMemo(() => {
+    if (!game) return null;
+    if (game.fogOfWar) return game.board ?? null;
+    return game.fen ? boardFromFen(game.fen) : null;
+  }, [game?.board, game?.fen, game?.fogOfWar]);
+  const engine = useMemo(
+    () => game && !game.fogOfWar && game.fen ? new Chess(game.fen) : null,
+    [game?.fen, game?.fogOfWar],
+  );
+  const visibleSquares = useMemo(
+    () => new Set(game?.visibleSquares ?? []),
+    [game?.visibleSquares],
+  );
+  const unknownSquares = useMemo(() => isFogGame
+    ? Array.from({ length: 64 }, (_, index) => ({
+      row: Math.floor(index / 8),
+      col: index % 8,
+    })).filter(position => !visibleSquares.has(toAlgebraic(position)))
+    : [],
+  [isFogGame, visibleSquares]);
   const validMoves = useMemo(() => {
+    if (isFogGame && board && selected && game?.visibleSquares) {
+      return getFogMoveTargets(
+        board,
+        game.visibleSquares,
+        selected,
+        color,
+        game.castlingRights ?? '-',
+        game.enPassantTarget ?? null,
+      );
+    }
     if (targetingCard && board) {
       return cardTargetPositions(
         targetingCard.card.effectType,
         board,
         color,
         targetingFrom,
-        game?.moves?.length ?? 0,
+        game?.moveCount ?? game?.moves?.length ?? 0,
       );
     }
     if (!engine || !selected || game?.turn !== color || game?.state === 'FINISHED') return [];
@@ -311,13 +385,18 @@ export const OnlineGameScreen: React.FC = () => {
       .map(move => ({
       row: 8 - Number(move.to[1]), col: move.to.charCodeAt(0) - 97,
     }));
-  }, [engine, selected, game?.turn, game?.state, game?.skillEffects, color, targetingCard, targetingFrom, board, game?.moves?.length]);
+  }, [
+    engine, selected, game?.turn, game?.state, game?.skillEffects, color,
+    targetingCard, targetingFrom, board, game?.moves?.length, game?.moveCount,
+    game?.visibleSquares, game?.castlingRights, game?.enPassantTarget, isFogGame,
+  ]);
   const lastMove = useMemo(() => {
+    if (game?.fogOfWar) return null;
     const moves = game?.moves;
     const move = moves?.[moves.length - 1];
     if (!move || !/^[a-h][1-8]$/.test(move.from) || !/^[a-h][1-8]$/.test(move.to)) return null;
     return { from: fromAlgebraic(move.from), to: fromAlgebraic(move.to) };
-  }, [game?.moves]);
+  }, [game?.fogOfWar, game?.moves]);
 
   const isFinished = game?.state === 'FINISHED' || game?.state === 'ABORTED';
   const isMyTurn = game?.turn === color && (game?.state === 'IN_PROGRESS' || game?.state === 'CHECK');
@@ -374,7 +453,7 @@ export const OnlineGameScreen: React.FC = () => {
           const valid = effect === 'portal'
             ? !!piece && piece.color === ownColor && piece.type !== 'king'
             : !!piece && piece.color === ownColor && piece.type === 'pawn'
-              && position.row === 6 && game.moves?.length === 0;
+              && position.row === 6 && (game.moveCount ?? game.moves?.length ?? 0) === 0;
           if (valid) setTargetingFrom(position);
           return;
         }
@@ -420,6 +499,7 @@ export const OnlineGameScreen: React.FC = () => {
       return;
     }
     if (selected && validMoves.some(move => move.row === position.row && move.col === position.col)) {
+      setError(null);
       socket.emit('game:move', {
         gameId,
         move: { gameId, from: toAlgebraic(selected), to: toAlgebraic(position), promotion: 'q' },
@@ -428,6 +508,7 @@ export const OnlineGameScreen: React.FC = () => {
       return;
     }
     const piece = board[position.row][position.col];
+    setError(null);
     setSelected(piece && piece.color === (color === 'w' ? 'white' : 'black') ? position : null);
   };
 
@@ -476,11 +557,17 @@ export const OnlineGameScreen: React.FC = () => {
         ? 'VÁN ĐẤU HÒA'
         : game.winner === color
           ? 'BẠN ĐÃ CHIẾN THẮNG'
-          : 'VÁN ĐẤU ĐÃ KẾT THÚC'
+          : 'BẠN ĐÃ THUA'
       : isMyTurn
         ? 'LƯỢT CỦA BẠN'
         : 'ĐANG CHỜ ĐỐI THỦ';
-  const timeControl = game?.modeConfig?.timeControlId?.toUpperCase() ?? 'ĐẤU TRỰC TUYẾN';
+  const timeControlId = game?.modeConfig?.timeControlId;
+  const timeControl = timeControlId === 'blitz3'
+    ? '3+0'
+    : typeof timeControlId === 'string'
+      ? timeControlId.toUpperCase()
+      : 'ĐẤU TRỰC TUYẾN';
+  const moveCount = game?.moveCount ?? game?.moves?.length ?? 0;
   const canSendAction = activeGame && isConnected;
 
   return (
@@ -497,7 +584,9 @@ export const OnlineGameScreen: React.FC = () => {
           </Pressable>
           <View style={styles.headerTitle}>
             <Text style={styles.title} numberOfLines={1}>Đấu trường Ma Pháp</Text>
-            <Text style={styles.subtitle}>PvP trực tuyến</Text>
+            <Text style={styles.subtitle}>
+              {isBossGame ? 'Săn Boss · PvE' : isMagicWarGame ? 'Ma thuật đại chiến' : 'PvP trực tuyến'}
+            </Text>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -505,7 +594,7 @@ export const OnlineGameScreen: React.FC = () => {
             onPress={() => navigation.navigate('MainTabs', { screen: 'Settings' })}
             style={styles.headerButton}
           >
-            <Text style={styles.headerButtonText}>⚙</Text>
+            <AppIcon name="settings" size={18} color={COLORS.primary} />
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -513,13 +602,21 @@ export const OnlineGameScreen: React.FC = () => {
             onPress={() => navigation.navigate('MainTabs', { screen: 'Profile' })}
             style={styles.headerButton}
           >
-            <Text style={styles.headerButtonText}>♙</Text>
+            <AppIcon name="profile" size={18} color={COLORS.primary} />
           </Pressable>
         </View>
 
         <View style={styles.matchBar}>
           <Text style={styles.matchType}>
-            {timeControl} · {game?.ranked ? 'ĐẤU XẾP HẠNG' : 'ĐẤU THƯỜNG'}
+            {isFogGame
+              ? `SƯƠNG MÙ · ${timeControl}`
+              : isBossGame
+                ? 'SĂN BOSS · PVE'
+                : isMagicWarGame
+                  ? 'MAGIC WAR · PHÉP THUẬT'
+                  : game?.gameModeCode === 'FOUR_SEASONS'
+                    ? `${game?.seasonState?.label ?? 'BỐN MÙA'} · PVP`
+                    : `${timeControl} · ${game?.ranked ? 'ĐẤU XẾP HẠNG' : 'ĐẤU THƯỜNG'}`}
           </Text>
           <Text style={[styles.connection, isConnected ? styles.connected : styles.disconnected]}>
             ● {isConnected ? 'ỔN ĐỊNH' : 'MẤT KẾT NỐI'}
@@ -527,21 +624,49 @@ export const OnlineGameScreen: React.FC = () => {
         </View>
 
         <PlayerPanel
-          name={opponentId ? 'Đối thủ' : 'Đang chờ đối thủ'}
+          name={isBossGame
+            ? game?.bossState?.name ?? 'Arcane Boss'
+            : isPveGame ? 'Arcane AI' : opponentId ? 'Đối thủ' : 'Đang chờ đối thủ'}
           color={opponentColor}
           time={formatClock(opponentTime - elapsedOnOpponentTurn)}
           isActive={!!game && game.turn === opponentColor && !isFinished}
           isCurrentPlayer={false}
+          hp={isBossGame ? game?.hp?.black : undefined}
+          hpMax={isBossGame ? game?.hpMax?.black : undefined}
+          styles={styles}
         />
 
         {error && <Text style={styles.error}>{error}</Text>}
 
+        {isBossGame && game?.bossState && (
+          <View style={styles.modeBanner}>
+            <Text style={styles.modeTitle}>BOSS · {game.bossState.name}</Text>
+            <Text style={styles.modeDescription}>
+              {game.bossState.lastAbility
+                ? `${game.bossState.lastAbility.name}: ${game.bossState.lastAbility.description}`
+                : 'Boss sẽ sử dụng kỹ năng sau mỗi lượt.'}
+            </Text>
+          </View>
+        )}
+        {game?.seasonState && (
+          <View style={[styles.modeBanner, { borderColor: boardAccentColor }]}>
+            <Text style={styles.modeTitle}>{game.seasonState.label} · VÒNG {game.seasonState.round}</Text>
+            <Text style={styles.modeDescription}>{game.seasonState.effect}</Text>
+          </View>
+        )}
+
         {board && game ? (
           <View style={styles.boardArea}>
+            {isFogGame && (
+              <Text style={styles.fogHint}>
+                Sương mù che các ô ngoài tầm quan sát · {visibleSquares.size}/64 ô đang thấy
+              </Text>
+            )}
             <ChessBoard
               board={board}
               selectedSquare={selected}
               validMoves={validMoves}
+              unknownSquares={unknownSquares}
               effectSquares={(game.skillEffects ?? [])
                 .filter(effect => effect.movesRemaining > 0 && effect.square)
                 .map(effect => fromAlgebraic(effect.square!))}
@@ -549,6 +674,7 @@ export const OnlineGameScreen: React.FC = () => {
               onSquarePress={onSquarePress}
               isFlipped={boardFlipped}
               isInteractive={!!isMyTurn && isConnected}
+              accentColor={boardAccentColor}
             />
           </View>
         ) : (
@@ -560,7 +686,7 @@ export const OnlineGameScreen: React.FC = () => {
         <View style={styles.statusBar}>
           <Text style={[styles.statusDot, isMyTurn && styles.myTurnDot]}>●</Text>
           <Text style={styles.statusText}>{statusText}</Text>
-          {game && <Text style={styles.moveCount}>NƯỚC {game.moves?.length ?? 0}</Text>}
+          {game && <Text style={styles.moveCount}>NƯỚC {moveCount}</Text>}
         </View>
 
         <PlayerPanel
@@ -569,16 +695,21 @@ export const OnlineGameScreen: React.FC = () => {
           time={formatClock(playerTime - elapsedOnTurn)}
           isActive={!!isMyTurn}
           isCurrentPlayer
+          hp={isBossGame ? game?.hp?.white : undefined}
+          hpMax={isBossGame ? game?.hpMax?.white : undefined}
+          styles={styles}
         />
 
-        <CardHand
-          cards={handCards}
-          selectedCard={selectedCard}
-          onSelectCard={setSelectedCard}
-          onUseCard={useSkillCard}
-          isPlayerTurn
-          targetingCardId={targetingCard?.card.id}
-        />
+        {isMagicWarGame && (
+          <CardHand
+            cards={handCards}
+            selectedCard={selectedCard}
+            onSelectCard={setSelectedCard}
+            onUseCard={useSkillCard}
+            isPlayerTurn
+            targetingCardId={targetingCard?.card.id}
+          />
+        )}
 
         {notice && <Text style={styles.notice}>{notice}</Text>}
         {reward && (
@@ -592,22 +723,24 @@ export const OnlineGameScreen: React.FC = () => {
         <View style={styles.actions}>
           {activeGame ? (
             <>
-              <Pressable
-                accessibilityRole="button"
-                disabled={!canSendAction || drawOfferPending}
-                onPress={offerDraw}
-                style={[styles.actionButton, styles.drawButton, (!canSendAction || drawOfferPending) && styles.disabledButton]}
-              >
-                <Text style={styles.actionIcon}>♧</Text>
-                <Text style={styles.actionText}>{drawOfferPending ? 'Chờ hòa' : 'Hòa'}</Text>
-              </Pressable>
+              {!isPveGame && (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={!canSendAction || drawOfferPending}
+                  onPress={offerDraw}
+                  style={[styles.actionButton, styles.drawButton, (!canSendAction || drawOfferPending) && styles.disabledButton]}
+                >
+                  <AppIcon name="draw" size={17} color={COLORS.primary} />
+                  <Text style={styles.actionText}>{drawOfferPending ? 'Chờ hòa' : 'Hòa'}</Text>
+                </Pressable>
+              )}
               <Pressable
                 accessibilityRole="button"
                 disabled={!canSendAction}
                 onPress={resign}
                 style={[styles.actionButton, styles.resignButton, !canSendAction && styles.disabledButton]}
               >
-                <Text style={[styles.actionIcon, styles.resignIcon]}>⚑</Text>
+                <AppIcon name="resign" size={17} color={COLORS.accentRed} />
                 <Text style={styles.actionText}>Đầu hàng</Text>
               </Pressable>
               <Pressable
@@ -615,7 +748,7 @@ export const OnlineGameScreen: React.FC = () => {
                 onPress={() => setBoardFlipped(value => !value)}
                 style={[styles.actionButton, styles.boardButton]}
               >
-                <Text style={styles.actionIcon}>↻</Text>
+                <AppIcon name="rotate" size={17} color={COLORS.primary} />
                 <Text style={styles.actionText}>Xoay bàn</Text>
               </Pressable>
             </>
@@ -634,7 +767,7 @@ export const OnlineGameScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
   page: {
     flex: 1,
     backgroundColor: '#101318',
@@ -747,6 +880,31 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 4,
   },
+  hpText: {
+    color: '#F08B72',
+    fontSize: 11,
+    fontWeight: '800',
+    marginTop: 3,
+    fontVariant: ['tabular-nums'],
+  },
+  modeBanner: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#B05A2A',
+    backgroundColor: '#211B1A',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    gap: 2,
+  },
+  modeTitle: {
+    color: COLORS.accentLight,
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  modeDescription: {
+    color: COLORS.textSecondary,
+    fontSize: 10,
+  },
   clockBox: {
     minWidth: 88,
     alignItems: 'center',
@@ -773,6 +931,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 0,
+  },
+  fogHint: {
+    color: COLORS.textSecondary,
+    fontSize: 10,
+    textAlign: 'center',
+    marginBottom: SPACING.xs,
   },
   boardLoading: {
     flex: 1,

@@ -2,14 +2,17 @@
 // CardsScreen - Deck management and collection
 // ============================================================
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity } from 'react-native';
 import { COLORS, SPACING, FONT_SIZES, FONT_WEIGHTS, BORDER_RADIUS } from '../../constants/theme';
 import { useCardStore } from '../../store/cardStore';
 import { CardDetail } from '../../components/cards/CardDetail';
 import { RARITY_CONFIG } from '../../constants/cards';
+import { useAppTheme } from '../../hooks/useAppTheme';
 
 export const CardsScreen: React.FC = () => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const { ownedCards, allCards } = useCardStore();
   const [selectedCard, setSelectedCard] = useState<any>(null);
 
@@ -121,7 +124,7 @@ export const CardsScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.bgDark,

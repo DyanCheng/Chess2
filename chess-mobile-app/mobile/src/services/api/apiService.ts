@@ -23,6 +23,68 @@ export interface PlayerProfileResponse {
   username: string;
   created_at: string;
   updated_at: string;
+  isAdmin: boolean;
+}
+
+export interface AdminOverviewResponse {
+  users: number;
+  matches: number;
+  activeShopItems: number;
+  inactiveShopItems: number;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  createdAt: string;
+  blocked: boolean;
+  profile: {
+    username: string;
+    display_name: string;
+    level: number;
+    experience: number;
+  } | null;
+}
+
+export interface AdminMatch {
+  id: string;
+  match_type: string;
+  status: string;
+  created_at: string;
+  ended_at: string | null;
+  end_reason: string | null;
+  match_players: Array<{
+    user_id: string;
+    color: string;
+    profiles: { username: string } | null;
+  }>;
+}
+
+export interface AdminShopItem {
+  id: string;
+  name: string;
+  description: string | null;
+  item_type: 'SKIN' | 'CURRENCY_PACK' | 'CARD';
+  price: number;
+  currency_type: 'GOLD' | 'GEM';
+  stock: number | null;
+  is_active: boolean;
+  reward_currency: number;
+  reward_gems: number;
+  is_repeatable: boolean;
+}
+
+export interface AdminShopItemInput {
+  name: string;
+  description: string;
+  itemType: 'SKIN' | 'CURRENCY_PACK';
+  price: number;
+  currencyType: 'GOLD' | 'GEM';
+  stock: number | null;
+  isActive: boolean;
+  rewardCurrency: number;
+  rewardGems: number;
+  isRepeatable: boolean;
 }
 
 export interface GameModeDefinition {
@@ -84,6 +146,75 @@ export interface PuzzleProgressResponse {
   currentStreak: number;
   bestStreak: number;
   lastDailySolvedOn: string | null;
+}
+
+export interface TacticalPuzzleDefinition {
+  id: string;
+  chapter: number;
+  chapterTitle: string;
+  title: string;
+  theme: string;
+  difficulty: 'Dễ' | 'Trung bình' | 'Khó';
+  fen: string;
+  solution: string;
+  prompt: string;
+  hint: string;
+  requiresCheckmate: boolean;
+}
+
+export interface PuzzleCatalogResponse {
+  puzzles: TacticalPuzzleDefinition[];
+}
+
+export interface EndgameLessonDefinition {
+  id: string;
+  chapter: number;
+  title: string;
+  theme: string;
+  description: string;
+  objective: string;
+  hint: string;
+  fen: string;
+  playerColor: 'w' | 'b';
+  goal: 'promotion' | 'philidor-check';
+  targetMove?: string;
+}
+
+export interface EndgameCatalogResponse {
+  lessons: EndgameLessonDefinition[];
+}
+
+export interface EndgameProgressResponse {
+  completedLessonIds: string[];
+  unlockedLessonId: string | null;
+}
+
+export interface EndgameEngineMoveResponse {
+  moveUci: string;
+  fen: string;
+  isCheckmate: boolean;
+  isDraw: boolean;
+}
+
+export interface RankedMistake {
+  moveNumber: number;
+  color: 'w' | 'b';
+  playedMove: string;
+  bestMove: string;
+  bestMoveUci: string;
+  classification: 'BLUNDER' | 'MISTAKE' | 'INACCURACY';
+  centipawnLoss: number;
+  fenBefore: string;
+  explanation: string;
+}
+
+export interface RankedGameAnalysis {
+  id: string;
+  playedAt: string;
+  result: 'win' | 'loss' | 'draw';
+  engineDepth?: number;
+  mistakes: RankedMistake[];
+  analysisError: string | null;
 }
 
 export interface ModeCatalogResponse {
@@ -229,6 +360,63 @@ class ApiService {
     return this.request<PlayerProfileResponse>('GET', '/player/profile');
   }
 
+  async getAdminOverview() {
+    return this.request<AdminOverviewResponse>('GET', '/admin/overview');
+  }
+
+  async getAdminUsers(page = 1, limit = 25) {
+    return this.request<{ users: AdminUser[]; page: number; limit: number }>(
+      'GET',
+      `/admin/users?page=${page}&limit=${limit}`,
+    );
+  }
+
+  async setAdminUserBlocked(userId: string, blocked: boolean) {
+    return this.request<{ id: string; blocked: boolean }>(
+      'PATCH',
+      `/admin/users/${encodeURIComponent(userId)}/block`,
+      { blocked },
+    );
+  }
+
+  async getAdminMatches(page = 1, limit = 25) {
+    return this.request<{ matches: AdminMatch[]; page: number; limit: number }>(
+      'GET',
+      `/admin/matches?page=${page}&limit=${limit}`,
+    );
+  }
+
+  async deleteAdminMatch(matchId: string) {
+    return this.request<{ id: string }>(
+      'DELETE',
+      `/admin/matches/${encodeURIComponent(matchId)}`,
+    );
+  }
+
+  async getAdminShopItems() {
+    return this.request<{ items: AdminShopItem[] }>('GET', '/admin/shop/items');
+  }
+
+  async createAdminShopItem(item: AdminShopItemInput) {
+    return this.request<AdminShopItem>('POST', '/admin/shop/items', item);
+  }
+
+  async updateAdminShopItem(itemId: string, item: AdminShopItemInput) {
+    return this.request<AdminShopItem>(
+      'PATCH',
+      `/admin/shop/items/${encodeURIComponent(itemId)}`,
+      item,
+    );
+  }
+
+  async setAdminShopItemActive(itemId: string, isActive: boolean) {
+    return this.request<{ id: string; is_active: boolean }>(
+      'PATCH',
+      `/admin/shop/items/${encodeURIComponent(itemId)}/active`,
+      { isActive },
+    );
+  }
+
   async updateProfile(data: any) {
     return this.request('PUT', '/player/profile', data);
   }
@@ -253,6 +441,10 @@ class ApiService {
     return this.request<PuzzleProgressResponse>('GET', '/puzzles/progress');
   }
 
+  async getPuzzleCatalog() {
+    return this.request<PuzzleCatalogResponse>('GET', '/puzzles/catalog');
+  }
+
   async completePuzzle(puzzleId: string, solutionUci: string, dailyChallenge: boolean) {
     return this.request<PuzzleProgressResponse>('POST', '/puzzles/complete', {
       puzzleId,
@@ -261,17 +453,55 @@ class ApiService {
     });
   }
 
+  async getEndgameCatalog() {
+    return this.request<EndgameCatalogResponse>('GET', '/endgames/catalog');
+  }
+
+  async getEndgameProgress() {
+    return this.request<EndgameProgressResponse>('GET', '/endgames/progress');
+  }
+
+  async getEndgameEngineMove(lessonId: string, fen: string) {
+    return this.request<EndgameEngineMoveResponse>('POST', '/endgames/engine-move', {
+      lessonId,
+      fen,
+    });
+  }
+
+  async completeEndgameLesson(lessonId: string, movesUci: string[]) {
+    return this.request<EndgameProgressResponse>('POST', '/endgames/complete', {
+      lessonId,
+      movesUci,
+    });
+  }
+
   // Game endpoints. New PvP games are created by the authenticated
   // Socket.IO matchmaking flow, not by a client-controlled REST payload.
   async getGameHistory(page: number = 1, limit: number = 20) {
     return this.request<{ matches: Array<{
-      id: string; status: string; winner_id: string | null; created_at: string;
+      id: string; match_type: 'PVP' | 'PVE'; mode_config: {
+        gameModeCode?: string; pveWinner?: 'PLAYER' | 'BOT' | 'DRAW';
+      };
+      status: string; winner_id: string | null; created_at: string;
       match_players: Array<{ user_id: string; color: 'WHITE' | 'BLACK' }>;
     }> }>('GET', `/matches/history?page=${page}&limit=${limit}`);
   }
 
   async getGameDetails(gameId: string) {
     return this.request('GET', `/game/${gameId}`);
+  }
+
+  async createPveGame(gameModeCode: 'BOSS_HUNT' | 'MAGIC_WAR', difficulty: 'EASY' | 'MEDIUM' | 'HARD' = 'MEDIUM') {
+    return this.request<{
+      gameId: string;
+      whitePlayerId: string;
+      blackPlayerId: string;
+      gameModeCode: string;
+    }>('POST', '/game/pve', { gameModeCode, difficulty });
+  }
+
+  async getRankedMistakes() {
+    return this.request<{ matches: RankedGameAnalysis[] }>('GET', '/analysis/ranked-mistakes');
   }
 
   // Shop endpoints

@@ -1,3 +1,7 @@
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
 import { calculateBoardSquareSize } from '../src/components/chess/ChessBoard';
 import { BOARD_SIZE } from '../src/constants/chess';
 import { SPACING } from '../src/constants/theme';

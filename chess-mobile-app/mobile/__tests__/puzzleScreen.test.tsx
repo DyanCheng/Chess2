@@ -25,9 +25,41 @@ jest.mock('../src/store/authStore', () => ({
 jest.mock('../src/services/api/apiService', () => ({
   apiService: {
     getPuzzleProgress: jest.fn(),
+    getPuzzleCatalog: jest.fn(),
     completePuzzle: jest.fn(),
   },
 }));
+
+const puzzleCatalog = {
+  puzzles: [
+    {
+      id: 'mate-in-one-1',
+      chapter: 1,
+      chapterTitle: 'Phối hợp Hậu và Tượng',
+      title: 'Chiếu hết trong một nước',
+      theme: 'Chiếu hết phối hợp',
+      difficulty: 'Dễ' as const,
+      fen: '3qk3/5ppp/8/7Q/2B5/8/8/4K3 w - - 0 1',
+      solution: 'h5f7',
+      prompt: 'Tìm nước chiếu hết của Trắng.',
+      hint: 'Hậu có thể bắt quân f7.',
+      requiresCheckmate: true,
+    },
+    {
+      id: 'mate-in-one-2',
+      chapter: 2,
+      chapterTitle: 'Khóa đường thoát',
+      title: 'Chiếu hết hàng cuối',
+      theme: 'Hậu khóa đường thoát',
+      difficulty: 'Dễ' as const,
+      fen: '5K1k/8/3Q4/p3p3/8/8/8/8 w - - 0 1',
+      solution: 'd6h6',
+      prompt: 'Dùng Hậu để chiếu hết.',
+      hint: 'Tìm đường chiếu từ hàng ngang.',
+      requiresCheckmate: true,
+    },
+  ],
+};
 
 const initialProgress = {
   today: '2026-11-16',
@@ -64,6 +96,11 @@ beforeEach(() => {
     error: null,
     status: 200,
   });
+  jest.mocked(apiService.getPuzzleCatalog).mockResolvedValue({
+    data: puzzleCatalog,
+    error: null,
+    status: 200,
+  });
   jest.mocked(apiService.completePuzzle).mockResolvedValue({
     data: completedFirstPuzzle,
     error: null,
@@ -84,13 +121,17 @@ test('loads account progress and opens the daily puzzle', async () => {
 test('completing an unlocked puzzle saves it and advances to the newly unlocked puzzle', async () => {
   const { getByRole, getByText, getByTestId, getByLabelText } = renderScreen();
 
-  await waitFor(() => expect(getByRole('button', { name: 'Bài 1: Chiếu hết trong 1 nước, đã mở khóa' })).toBeTruthy());
+  await waitFor(() => expect(getByRole('button', {
+    name: 'Chương 1: Chiếu hết trong một nước, đã mở khóa',
+  })).toBeTruthy());
   expect(
-    getByRole('button', { name: 'Bài 2: Đòn chiếu hết hàng cuối, chưa mở khóa' })
+    getByRole('button', { name: 'Chương 2: Chiếu hết hàng cuối, chưa mở khóa' })
       .props.accessibilityState.disabled,
   ).toBe(true);
 
-  fireEvent.press(getByRole('button', { name: 'Bài 1: Chiếu hết trong 1 nước, đã mở khóa' }));
+  fireEvent.press(getByRole('button', {
+    name: 'Chương 1: Chiếu hết trong một nước, đã mở khóa',
+  }));
   fireEvent(getByTestId('puzzle-board-area'), 'layout', {
     nativeEvent: { layout: { width: 340, height: 340 } },
   });
@@ -104,6 +145,6 @@ test('completing an unlocked puzzle saves it and advances to the newly unlocked 
   ));
   fireEvent.press(getByRole('button', { name: /Bài tiếp theo/ }));
 
-  expect(getByText('BÀI 2/5 · DỄ')).toBeTruthy();
+  expect(getByText('CHƯƠNG 2/12 · DỄ')).toBeTruthy();
   expect(getByText('Thoát bài')).toBeTruthy();
 });

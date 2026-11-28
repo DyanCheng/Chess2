@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS as DARK_COLORS, LIGHT_COLORS } from '../../constants/arcane-colors';
 import { useAuthStore } from '../../store/authStore';
 import { useArcaneThemeStore } from '../../store/arcaneThemeStore';
+import { AppIcon } from '../../components/common/AppIcon';
 
 type LoginPalette = {
   background: string;
@@ -177,7 +178,7 @@ export const LoginScreen: React.FC = () => {
             onPress={toggleTheme}
             style={styles.themeButton}
           >
-            <Text style={styles.themeButtonText}>{isDark ? '☀' : '☾'}</Text>
+            <AppIcon name={isDark ? 'sun' : 'moon'} size={19} color={colors.gold} />
           </TouchableOpacity>
         </View>
       </View>

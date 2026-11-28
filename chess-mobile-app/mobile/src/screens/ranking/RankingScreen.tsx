@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, StatusBar 
 import { COLORS, LIGHT_COLORS } from '../../constants/arcane-colors';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS, SHADOW } from '../../constants/arcane-theme';
 import { useArcaneThemeStore } from '../../store/arcaneThemeStore';
+import { AppIcon } from '../../components/common/AppIcon';
 
 const AVATAR_IMG = require('../../assets/images/champion_avatar.jpg');
 
@@ -48,7 +49,7 @@ const PLAYERS: { rank: number; name: string; title: string; elo: number; trend: 
 // HEADER & TITLE
 // ============================================================
 const Header = () => {
-  const { styles, isDark, toggle } = useTheme();
+  const { styles, isDark, toggle, colors } = useTheme();
   return (
     <View style={styles.header}>
       <View style={styles.row}>
@@ -58,7 +59,7 @@ const Header = () => {
       <View style={styles.row}>
         <View style={styles.pill}><Text style={styles.pillText}>⚡ 48/50</Text></View>
         <TouchableOpacity style={styles.iconBtn} onPress={toggle}>
-          <Text>{isDark ? '☀️' : '🌙'}</Text>
+          <AppIcon name={isDark ? 'sun' : 'moon'} size={18} color={colors.primary} />
         </TouchableOpacity>
         <View style={styles.iconBtn}>
           <Text>🔔</Text>

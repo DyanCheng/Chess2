@@ -13,11 +13,15 @@ import { HomeScreen } from '../screens/home/HomeScreen';
 import { GameScreen } from '../screens/game/GameScreen';
 import { OnlineGameScreen } from '../screens/game/OnlineGameScreen';
 import { MatchmakingScreen } from '../screens/game/MatchmakingScreen';
+import { FriendRoomScreen } from '../screens/game/FriendRoomScreen';
+import { MistakeAnalysisScreen } from '../screens/analysis/MistakeAnalysisScreen';
+import { EndgameScreen } from '../screens/endgames/EndgameScreen';
 import { ShopScreen } from '../screens/shop/ShopScreen';
 import { CardsScreen } from '../screens/cards/CardsScreen';
 import { HistoryScreen } from '../screens/history/HistoryScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
+import { AdminScreen } from '../screens/admin/AdminScreen';
 import ModesScreen from '../screens/modes/ModesScreen';
 import PuzzleScreen from '../screens/puzzle/PuzzleScreen';
 import RankingScreen from '../screens/ranking/RankingScreen';
@@ -27,13 +31,18 @@ import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { useAuthStore } from '../store/authStore';
 import { useArcaneThemeStore } from '../store/arcaneThemeStore';
+import { AppIcon, AppIconName } from '../components/common/AppIcon';
 
 import { RootStackParamList, MainTabParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
+const TAB_ICONS: Record<keyof MainTabParamList, AppIconName> = {
+  Home: 'home', Modes: 'modes', Puzzle: 'puzzle', Ranking: 'trophy', Shop: 'shop',
+  Cards: 'cards', History: 'history', Profile: 'profile', Settings: 'settings',
+};
 
-const navigateArcane = (
+const navigateArcane = async (
   navigation: NavigationProp<RootStackParamList>,
   target: string,
   params?: {
@@ -79,6 +88,19 @@ const navigateArcane = (
         gameModeCode: 'STANDARD',
       });
       break;
+    case 'friend-room':
+      if (useAuthStore.getState().isAuthenticated) {
+        navigation.navigate('FriendRoom');
+      } else {
+        const { isGuest, exitGuestMode } = useAuthStore.getState();
+        Alert.alert('Cần đăng nhập', 'Đăng nhập để chơi cùng bạn bè.', isGuest
+          ? [{ text: 'Để sau', style: 'cancel' }, { text: 'Đăng nhập', onPress: exitGuestMode }]
+          : [{ text: 'Đóng', style: 'cancel' }]);
+      }
+      break;
+    case 'local-game':
+      navigation.navigate('GameLocal');
+      break;
     case 'bot':
       navigation.navigate('GamePvE', { botId: BOT_LEVELS[0].id });
       break;
@@ -95,7 +117,7 @@ const navigateArcane = (
 
 const ArcaneModesRoute = () => {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
-  return <ModesScreen onNavigate={(target, params) => navigateArcane(navigation, target, params)} />;
+  return <ModesScreen onNavigate={(target, params) => { void navigateArcane(navigation, target, params); }} />;
 };
 
 const MainTabs = () => {
@@ -114,21 +136,7 @@ const MainTabs = () => {
         },
         tabBarActiveTintColor: tabColors.tabBarActive,
         tabBarInactiveTintColor: tabColors.tabBarInactive,
-        tabBarIcon: ({ color }) => {
-          let icon = '';
-          switch (route.name) {
-            case 'Home': icon = '🏠'; break;
-            case 'Modes': icon = '⚔️'; break;
-            case 'Puzzle': icon = '🧩'; break;
-            case 'Ranking': icon = '🏅'; break;
-            case 'Shop': icon = '🛍️'; break;
-            case 'Cards': icon = '🃏'; break;
-            case 'History': icon = '📜'; break;
-            case 'Profile': icon = '👤'; break;
-            case 'Settings': icon = '⚙️'; break;
-          }
-          return <Text style={{ fontSize: 20, color }}>{icon}</Text>;
-        },
+        tabBarIcon: ({ color, focused }) => <AppIcon name={TAB_ICONS[route.name]} size={focused ? 21 : 19} color={color} strokeWidth={focused ? 2.1 : 1.7} />,
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Trang chủ' }} />
@@ -162,6 +170,7 @@ const MainTabs = () => {
 
 export const AppNavigator = () => {
   const isAuthenticated = useAuthStore(state => state.isAuthenticated);
+  const isAdmin = useAuthStore(state => state.isAdmin);
   const isGuest = useAuthStore(state => state.isGuest);
   const isHydrated = useAuthStore(state => state.isHydrated);
   const isDark = useArcaneThemeStore(state => state.isDark);
@@ -178,6 +187,7 @@ export const AppNavigator = () => {
   }, []);
   const screenBackground = isDark ? ARCANE_COLORS.background : LIGHT_COLORS.background;
   const canPlay = isAuthenticated || isGuest;
+  const initialRoute = isAdmin ? 'Admin' : canPlay ? 'MainTabs' : 'Login';
 
   if (!isHydrated || !isThemeHydrated) {
     return (
@@ -190,8 +200,8 @@ export const AppNavigator = () => {
   return (
     <NavigationContainer>
       <Stack.Navigator
-        key={canPlay ? 'game' : 'auth'}
-        initialRouteName={canPlay ? 'MainTabs' : 'Login'}
+        key={isAdmin ? 'admin' : canPlay ? 'game' : 'auth'}
+        initialRouteName={initialRoute}
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: screenBackground },
@@ -202,15 +212,20 @@ export const AppNavigator = () => {
             <Stack.Screen name="MainTabs" component={MainTabs} />
             {isAuthenticated && (
               <>
+                <Stack.Screen name="FriendRoom" component={FriendRoomScreen} />
                 <Stack.Screen name="GamePvP" component={OnlineGameScreen} />
                 <Stack.Screen
                   name="Matchmaking"
                   component={MatchmakingScreen}
                   options={{ presentation: 'modal' }}
                 />
+                <Stack.Screen name="MistakeAnalysis" component={MistakeAnalysisScreen} />
+                <Stack.Screen name="Admin" component={AdminScreen} />
               </>
             )}
+            <Stack.Screen name="Endgame" component={EndgameScreen} />
             <Stack.Screen name="GamePvE" component={GameScreen} />
+            <Stack.Screen name="GameLocal" component={GameScreen} />
           </>
         ) : (
           <>

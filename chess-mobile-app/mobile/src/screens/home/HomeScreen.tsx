@@ -20,6 +20,7 @@ import { RootStackParamList } from '../../navigation/types';
 import { apiService } from '../../services/api/apiService';
 import { LeaderboardEntry } from '../../types/player';
 import { useArcaneThemeStore } from '../../store/arcaneThemeStore';
+import { AppIcon } from '../../components/common/AppIcon';
 import { useAuthStore } from '../../store/authStore';
 import { useDailyMissionStore } from '../../store/dailyMissionStore';
 import { useHistoryStore, LocalHistoryEntry } from '../../store/historyStore';
@@ -287,7 +288,36 @@ export const HomeScreen: React.FC = () => {
       );
       return;
     }
-    navigation.navigate('Matchmaking');
+    navigation.navigate('Matchmaking', {
+      queueType: 'RANKED',
+      timeControlId: 'blitz3',
+      gameModeCode: 'STANDARD',
+    });
+  };
+
+  const handleFriendRoomPress = () => {
+    if (!isAuthenticated) {
+      Alert.alert('Cần đăng nhập', 'Đăng nhập để chơi cùng bạn bè.');
+      return;
+    }
+    navigation.navigate('FriendRoom');
+  };
+
+  const handleMistakeAnalysisPress = () => {
+    if (!isAuthenticated) {
+      Alert.alert(
+        'Cần tài khoản để phân tích',
+        'Đăng nhập để xem và phân tích các ván Rank đã lưu.',
+        isGuest
+          ? [
+              { text: 'Để sau', style: 'cancel' },
+              { text: 'Đăng nhập', onPress: () => useAuthStore.getState().exitGuestMode() },
+            ]
+          : [{ text: 'Đóng', style: 'cancel' }],
+      );
+      return;
+    }
+    navigation.navigate('MistakeAnalysis');
   };
 
   const handleMissionAction = (task: DailyTask, complete: boolean, claimed: boolean) => {
@@ -345,7 +375,7 @@ export const HomeScreen: React.FC = () => {
               style={styles.themeButton}
               onPress={toggleTheme}
             >
-              <Text style={styles.themeButtonText}>{isDark ? '☀' : '☾'}</Text>
+              <AppIcon name={isDark ? 'sun' : 'moon'} size={19} color={colors.primary} />
             </TouchableOpacity>
             <TouchableOpacity
               accessibilityRole="button"
@@ -404,6 +434,61 @@ export const HomeScreen: React.FC = () => {
             </View>
           </View>
         </TouchableOpacity>
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeading}>
+            <Text style={styles.sectionTitle}>♞  Luyện Tập Cờ Vua</Text>
+            <Text style={styles.sectionHint}>4 mục tiêu</Text>
+          </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.modeRow}
+            onPress={handlePvPPress}
+          >
+            <View style={styles.modeIconGold}><Text style={styles.modeIconText}>◷</Text></View>
+            <View style={styles.modeRowText}>
+              <Text style={styles.modeRowTitle}>GIẢI CỜ TÍNH GIỜ</Text>
+              <Text numberOfLines={1} style={styles.modeCaption}>Đấu Rank 1vs1 · 3 phút, không cộng giờ</Text>
+            </View>
+            <Text style={styles.modeAction}>Chơi  ›</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.modeRow}
+            onPress={() => navigation.navigate('MainTabs', { screen: 'Puzzle' })}
+          >
+            <View style={styles.modeIconBlue}><Text style={styles.modeIconText}>♟</Text></View>
+            <View style={styles.modeRowText}>
+              <Text style={styles.modeRowTitle}>HÀNH TRÌNH CHIẾN THUẬT</Text>
+              <Text numberOfLines={1} style={styles.modeCaption}>12 chương · tiến độ đồng bộ tài khoản</Text>
+            </View>
+            <Text style={styles.modeAction}>Tiếp tục  ›</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.modeRow}
+            onPress={handleMistakeAnalysisPress}
+          >
+            <View style={styles.modeIconRed}><Text style={styles.modeIconText}>⌕</Text></View>
+            <View style={styles.modeRowText}>
+              <Text style={styles.modeRowTitle}>PHÂN TÍCH SAI LẦM</Text>
+              <Text numberOfLines={1} style={styles.modeCaption}>Xem lại tối đa 10 ván Rank gần nhất</Text>
+            </View>
+            <Text style={styles.modeAction}>Phân tích  ›</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.modeRow}
+            onPress={() => navigation.navigate('Endgame')}
+          >
+            <View style={styles.modeIconNeutral}><Text style={styles.modeIconText}>♜</Text></View>
+            <View style={styles.modeRowText}>
+              <Text style={styles.modeRowTitle}>TÀN CUỘC KINH ĐIỂN</Text>
+              <Text numberOfLines={1} style={styles.modeCaption}>Vua - Tốt · Lucena · Philidor</Text>
+            </View>
+            <Text style={styles.modeAction}>Luyện tập  ›</Text>
+          </TouchableOpacity>
+        </View>
 
         <View style={styles.section}>
           <View style={styles.sectionHeading}>
@@ -502,7 +587,7 @@ export const HomeScreen: React.FC = () => {
             <View style={styles.timeControls}>
               <View style={[styles.timeOption, styles.timeOptionActive]}>
                 <Text style={styles.timeOptionName}>BLITZ</Text>
-                <Text style={styles.timeOptionValue}>3m | 2s</Text>
+                <Text style={styles.timeOptionValue}>3m | 0s</Text>
               </View>
               <View style={styles.timeOption}>
                 <Text style={styles.timeOptionName}>RAPID</Text>
@@ -535,26 +620,13 @@ export const HomeScreen: React.FC = () => {
             <Text style={styles.modeAction}>Chọn Bot  ›</Text>
           </TouchableOpacity>
 
-          <View style={styles.modeRow}>
-            <View style={styles.modeIconNeutral}><Text style={styles.modeIconText}>♙</Text></View>
+          <TouchableOpacity accessibilityRole="button" style={styles.modeRow} onPress={handleFriendRoomPress}>
+            <View style={styles.modeIconNeutral}><Text style={styles.modeIconText}>⌂</Text></View>
             <View style={styles.modeRowText}>
-              <Text style={styles.modeRowTitle}>TẠO PHÒNG BẠN BÈ</Text>
-              <Text numberOfLines={1} style={styles.modeCaption}>Giao hữu riêng • Mời bạn bè</Text>
+              <Text style={styles.modeRowTitle}>CHƠI CÙNG BẠN BÈ</Text>
+              <Text numberOfLines={1} style={styles.modeCaption}>Tạo phòng và gửi mã 6 số cho bạn</Text>
             </View>
-            <Text style={styles.comingSoon}>SẮP RA MẮT</Text>
-          </View>
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            style={[styles.modeRow, styles.variantRow]}
-            onPress={() => navigation.navigate('MainTabs', { screen: 'Modes' })}
-          >
-            <View style={styles.modeIconRed}><Text style={styles.modeIconText}>◈</Text></View>
-            <View style={styles.modeRowText}>
-              <Text style={styles.modeRowTitle}>CHẾ ĐỘ BIẾN THỂ</Text>
-              <Text numberOfLines={1} style={styles.modeCaption}>Cờ Sương Mù • Cột Máu HP</Text>
-            </View>
-            <Text style={styles.modeAction}>Trải nghiệm  ›</Text>
+            <Text style={styles.modeAction}>Tạo phòng  ›</Text>
           </TouchableOpacity>
         </View>
 
@@ -1030,3 +1102,4 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   emptyAction: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 7, backgroundColor: colors.primary },
   emptyActionText: { color: '#1A1205', fontSize: 9, fontWeight: '900' },
 });
+

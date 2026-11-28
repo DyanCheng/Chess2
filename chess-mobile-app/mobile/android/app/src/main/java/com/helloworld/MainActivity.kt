@@ -1,4 +1,4 @@
-package com.helloworld
+﻿package com.example.arcanechess
 
 import android.os.Bundle
 import com.facebook.react.ReactActivity
@@ -31,3 +31,4 @@ class MainActivity : ReactActivity() {
           DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
       )
 }
+

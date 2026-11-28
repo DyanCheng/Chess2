@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, SafeAreaView, TouchableOpacity, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -6,9 +6,13 @@ import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../
 import { GradientButton } from '../../components/common/GradientButton';
 
 import { useAuthStore } from '../../store/authStore';
+import { useAppTheme } from '../../hooks/useAppTheme';
+import { ThemeToggleButton } from '../../components/common/ThemeToggleButton';
 
 export const RegisterScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<any>>();
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,6 +48,7 @@ export const RegisterScreen = () => {
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
         <View style={styles.header}>
+          <ThemeToggleButton style={styles.themeButton} />
           <Text style={styles.title}>Đăng Ký</Text>
           <Text style={styles.subtitle}>Tạo tài khoản mới để bắt đầu chơi</Text>
         </View>
@@ -117,7 +122,7 @@ export const RegisterScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.bgDark,
@@ -131,6 +136,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.xl,
     alignItems: 'center',
   },
+  themeButton: { position: 'absolute', right: 0, top: 0 },
   title: {
     fontSize: 32,
     fontWeight: FONT_WEIGHTS.extrabold,

@@ -57,14 +57,22 @@ async function requestToken(
     throw new Error('Thiếu cấu hình Supabase công khai trong ứng dụng.');
   }
 
-  const response = await fetch(`${baseUrl}/auth/v1/${endpoint}`, {
-    method: 'POST',
-    headers: {
-      apikey: publishableKey,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/auth/v1/${endpoint}`, {
+      method: 'POST',
+      headers: {
+        apikey: publishableKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('Không kết nối được Supabase Auth. Hãy kiểm tra mạng và URL Supabase đã cấu hình trong bản ứng dụng này.');
+    }
+    throw error;
+  }
 
   const text = await response.text();
   let payload: unknown;
