@@ -40,7 +40,7 @@ export const GameScreen: React.FC = () => {
   const {
     gameId, mode, status, board, currentTurn, playerColor,
     validMoves, selectedSquare, lastMove, inCheck, timer, whiteHP, blackHP,
-    playerCards, activeEffects, selectedCard, targetingCard, showGameOverModal, gameResult,
+    playerCards, activeEffects, selectedCard, targetingCard, cardError, revealedMove, showGameOverModal, gameResult,
     startPvPGame, startBotGame, startLocalGame, selectSquare, selectCard, useCard,
     agreeDraw, resignGame, resetGame, isPlayerTurn, moveCount
   } = useGame();
@@ -200,6 +200,13 @@ export const GameScreen: React.FC = () => {
           </Text>
           <Text style={styles.moveCount}>NƯỚC {moveCount}</Text>
         </View>
+        {revealedMove && !isLocalGame && (
+          <Text style={styles.revealedMove}>
+            Thiên Nhãn: đối thủ sắp đi {String.fromCharCode(97 + revealedMove.from.col)}{8 - revealedMove.from.row}
+            {' → '}
+            {String.fromCharCode(97 + revealedMove.to.col)}{8 - revealedMove.to.row}
+          </Text>
+        )}
 
         {/* Player Info (Bottom) */}
         <View style={[styles.bottomSection, compactLayout && styles.compactBottomSection]}>
@@ -224,13 +231,14 @@ export const GameScreen: React.FC = () => {
 
         {/* Cards & Actions */}
         {!isLocalGame && <View style={[styles.cardsSection, compactLayout && styles.compactCardsSection]}>
+          {!!cardError && <Text style={styles.cardError}>{cardError}</Text>}
           <CardHand
             cards={playerCards}
             selectedCard={selectedCard}
             onSelectCard={selectCard}
             onUseCard={useCard}
             isPlayerTurn={isPlayerTurn}
-            targetingCardId={targetingCard?.card.id}
+            targetingCardId={targetingCard?.instanceId ?? targetingCard?.card.id}
           />
         </View>}
         
@@ -439,6 +447,18 @@ const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => S
   },
   cardsSection: {
     paddingBottom: SPACING.sm,
+  },
+  cardError: {
+    color: COLORS.danger,
+    fontSize: 11,
+    textAlign: 'center',
+    paddingHorizontal: SPACING.md,
+  },
+  revealedMove: {
+    color: COLORS.gems,
+    fontSize: 11,
+    textAlign: 'center',
+    paddingVertical: SPACING.xs,
   },
   actionBar: {
     flexDirection: 'row',

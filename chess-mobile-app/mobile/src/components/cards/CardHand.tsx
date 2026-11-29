@@ -2,11 +2,9 @@
 // CardHand - Card hand display during game
 // ============================================================
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
-
-import { useAppTheme } from '../../hooks/useAppTheme';
-import { SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants/theme';
+import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants/theme';
 import { RARITY_CONFIG } from '../../constants/cards';
 import { CardInHand } from '../../types/card';
 import { SKILL_CARD_BY_ID } from '../../constants/skillCards';
@@ -20,6 +18,21 @@ interface CardHandProps {
   targetingCardId?: string | null;
 }
 
+const CARD_EFFECT_ICONS: Record<string, string> = {
+  shield: '🛡️',
+  heal: '💚',
+  double_damage: '⚔️',
+  freeze: '❄️',
+  resurrect: '✨',
+  swap: '🔄',
+  reveal: '👁️',
+  time_bonus: '⏰',
+  poison: '☠️',
+  mirror: '🪞',
+  teleport: '🌀',
+  fortify: '🏰',
+};
+
 export const CardHand: React.FC<CardHandProps> = ({
   cards,
   selectedCard,
@@ -28,13 +41,11 @@ export const CardHand: React.FC<CardHandProps> = ({
   isPlayerTurn,
   targetingCardId,
 }) => {
-  const { legacyColors: COLORS } = useAppTheme();
-  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const selectedSkill = selectedCard ? SKILL_CARD_BY_ID[selectedCard.card.id] : null;
   return (
     <View style={styles.container}>
       <View style={styles.heading}>
-        <Text style={styles.headingText}>BỘ BÀI KỸ NĂNG</Text>
+        <Text style={styles.headingText}>THẺ TRONG TAY</Text>
         <Text style={styles.countText}>{cards.length} lá</Text>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
@@ -42,7 +53,8 @@ export const CardHand: React.FC<CardHandProps> = ({
           <GameCard
             key={cardInHand.instanceId ?? cardInHand.card.id}
             cardInHand={cardInHand}
-            isSelected={selectedCard?.card.id === cardInHand.card.id}
+            isSelected={(selectedCard?.instanceId ?? selectedCard?.card.id)
+              === (cardInHand.instanceId ?? cardInHand.card.id)}
             onSelect={() => {
               if (selectedCard?.card.id === cardInHand.card.id) {
                 onSelectCard(null);
@@ -52,7 +64,7 @@ export const CardHand: React.FC<CardHandProps> = ({
             }}
             onUse={() => onUseCard(cardInHand)}
             isUsable={cardInHand.isUsable && isPlayerTurn && cardInHand.usesRemaining > 0 && cardInHand.cooldownRemaining === 0}
-            targeting={targetingCardId === cardInHand.card.id}
+            targeting={targetingCardId === (cardInHand.instanceId ?? cardInHand.card.id)}
             index={index}
           />
         ))}
@@ -61,7 +73,7 @@ export const CardHand: React.FC<CardHandProps> = ({
         <View style={styles.details}>
           <View style={styles.detailsHeader}>
             <Text style={styles.detailsName} numberOfLines={1}>
-              {selectedSkill?.illustration ?? '✦'}  {selectedCard.card.name}
+              {selectedSkill?.illustration ?? CARD_EFFECT_ICONS[selectedCard.card.effectType] ?? '✦'}  {selectedCard.card.name}
             </Text>
             <Text style={[styles.rarityText, { color: RARITY_CONFIG[selectedCard.card.rarity].color }]}>
               {RARITY_CONFIG[selectedCard.card.rarity].label}
@@ -72,7 +84,7 @@ export const CardHand: React.FC<CardHandProps> = ({
             {selectedSkill?.effectLabel ?? selectedCard.card.effectType} · {selectedSkill?.durationLabel ?? 'Tức thì'}
           </Text>
           <Text style={styles.statusText}>
-            {targetingCardId === selectedCard.card.id
+            {targetingCardId === (selectedCard.instanceId ?? selectedCard.card.id)
               ? 'Chọn quân hoặc ô trên bàn cờ'
               : !selectedCard.isUsable
                 ? 'Chưa đủ điều kiện để sử dụng'
@@ -107,8 +119,6 @@ const GameCard: React.FC<GameCardProps> = ({
   targeting,
   index,
 }) => {
-  const { legacyColors: COLORS } = useAppTheme();
-  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const { card } = cardInHand;
   const rarityConfig = RARITY_CONFIG[card.rarity];
   const skill = SKILL_CARD_BY_ID[card.id];
@@ -134,7 +144,7 @@ const GameCard: React.FC<GameCardProps> = ({
           targeting && styles.targetingCard,
         ]}
       >
-        <Text style={styles.cardIcon}>{skill?.illustration ?? '✦'}</Text>
+        <Text style={styles.cardIcon}>{skill?.illustration ?? CARD_EFFECT_ICONS[card.effectType] ?? '✦'}</Text>
         <Text style={[styles.cardRarity, { color: rarityConfig.color }]} numberOfLines={1}>
           {rarityConfig.label}
         </Text>
@@ -159,7 +169,7 @@ const GameCard: React.FC<GameCardProps> = ({
   );
 };
 
-const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     paddingVertical: SPACING.sm,
     gap: SPACING.xs,

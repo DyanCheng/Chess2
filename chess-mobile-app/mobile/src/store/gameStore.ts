@@ -9,7 +9,7 @@ import { GameMode, GameState, GameStatus, GameTimer } from '../types/game';
 import { PlayerHP } from '../types/player';
 import { INITIAL_BOARD, INITIAL_HP } from '../constants/chess';
 import { calculateHPDamage, fromAlgebraic } from '../utils/chessUtils';
-import { applyLocalMove, localBoard, localLegalMoves, replaceLocalPosition, resetLocalChess } from '../services/game/localChess';
+import { applyLocalMove, localBoard, localBotMoves, localLegalMoves, replaceLocalPosition, resetLocalChess } from '../services/game/localChess';
 import { toAlgebraic } from '../utils/chessUtils';
 
 const PIECE_BOUND_CARD_EFFECTS = new Set<CardEffectType>([
@@ -48,6 +48,8 @@ interface GameStore {
   targetingStep: 'first' | 'second' | null;
   targetingFrom: BoardPosition | null;
   cardUsedThisTurn: boolean;
+  cardError: string | null;
+  revealedMove: { from: BoardPosition; to: BoardPosition } | null;
   previousBoard: BoardState | null;
   previousTurn: PieceColor | null;
 
@@ -131,6 +133,13 @@ function getTargetPositions(
       const piece = board[row][col];
       let valid = false;
       if (effect === 'portal') valid = !!piece && piece.color === color && piece.type !== 'king';
+      else if (effect === 'swap') {
+        valid = !!piece && piece.color === color && piece.type !== 'king'
+          && (!from || row !== from.row || col !== from.col);
+      }
+      else if (effect === 'teleport') {
+        valid = from ? !piece : !!piece && piece.color === color && piece.type !== 'king';
+      }
       else if (effect === 'start') {
         valid = !!piece && piece.color === color && (from
           ? row === 7 && col === from.col
@@ -138,8 +147,8 @@ function getTargetPositions(
       } else if (effect === 'tele') {
         valid = from ? !piece : !!piece && piece.color === color && piece.type !== 'king';
       } else if (effect === 'trump') valid = true;
-      else if (effect === 'fortune' || effect === 'bring_back') valid = !piece;
-      else if (['freeze', 'high_risk', 'mosquito'].includes(effect)) valid = !!piece && piece.color !== color;
+      else if (effect === 'fortune' || effect === 'bring_back' || effect === 'resurrect') valid = !piece;
+      else if (['freeze', 'high_risk', 'mosquito', 'poison'].includes(effect)) valid = !!piece && piece.color !== color;
       else valid = !!piece && piece.color === color;
       if (valid) positions.push({ row, col });
     }
@@ -162,6 +171,58 @@ function applyImmediateCard(card: CardInHand, get: GameGetter, set: GameSetter):
   });
 
   switch (effectType) {
+    case 'heal':
+      get().applyHeal(state.playerColor, card.card.value ?? 10);
+      break;
+    case 'shield':
+      set(current => ({
+        activeEffects: [...current.activeEffects, effect('shield', card.card.duration ?? 3, card.card.value ?? 8)],
+        whiteHP: state.playerColor === 'white'
+          ? { ...current.whiteHP, shield: current.whiteHP.shield + (card.card.value ?? 8) }
+          : current.whiteHP,
+        blackHP: state.playerColor === 'black'
+          ? { ...current.blackHP, shield: current.blackHP.shield + (card.card.value ?? 8) }
+          : current.blackHP,
+      }));
+      break;
+    case 'double_damage':
+      set({ activeEffects: [...state.activeEffects, effect('double_damage', card.card.duration ?? 2, card.card.value ?? 2)] });
+      break;
+    case 'mirror': {
+      const reflectRatio = (card.card.value ?? 50) > 1
+        ? (card.card.value ?? 50) / 100
+        : card.card.value ?? 0.5;
+      set({ activeEffects: [...state.activeEffects, effect('mirror', card.card.duration ?? 2, reflectRatio)] });
+      break;
+    }
+    case 'time_bonus': {
+      const bonus = card.card.value ?? 60;
+      set({
+        timer: state.playerColor === 'white'
+          ? { ...state.timer, whiteTime: state.timer.whiteTime + bonus }
+          : { ...state.timer, blackTime: state.timer.blackTime + bonus },
+      });
+      break;
+    }
+    case 'fortify': {
+      const hp = state.playerColor === 'white' ? state.whiteHP : state.blackHP;
+      const increase = card.card.value ?? 5;
+      const fortified = {
+        ...hp,
+        max: hp.max + increase,
+        current: Math.min(hp.max + increase, hp.current + increase),
+      };
+      set(state.playerColor === 'white' ? { whiteHP: fortified } : { blackHP: fortified });
+      break;
+    }
+    case 'reveal': {
+      const opponent = state.playerColor === 'white' ? 'black' : 'white';
+      const moves = localBotMoves(opponent, getLocalMoveRules(state.activeEffects));
+      const revealed = moves[Math.floor(Math.random() * moves.length)];
+      if (!revealed) return;
+      set({ revealedMove: revealed });
+      break;
+    }
     case 'back_to_future':
       if (state.previousBoard && state.previousTurn && state.moveHistory.length > 0) {
         replaceLocalPosition(state.previousBoard, state.previousTurn);
@@ -324,6 +385,50 @@ function completeTargetCard(
       nextBoard[position.row][position.col] = { ...captured, id: `${captured.id}_revived_${Date.now()}` };
       break;
     }
+    case 'resurrect': {
+      if (nextBoard[position.row][position.col]) return;
+      const captured = [...state.moveHistory].reverse()
+        .find(move => move.captured?.color === state.playerColor && move.captured.type !== 'queen')
+        ?.captured;
+      if (!captured) return;
+      nextBoard[position.row][position.col] = { ...captured, id: `${captured.id}_revived_${Date.now()}` };
+      break;
+    }
+    case 'swap': {
+      if (!from) return;
+      const sourcePiece = nextBoard[from.row][from.col];
+      const targetPiece = nextBoard[position.row][position.col];
+      if (!sourcePiece || !targetPiece || sourcePiece.type === 'king' || targetPiece.type === 'king') return;
+      nextBoard[from.row][from.col] = targetPiece;
+      nextBoard[position.row][position.col] = sourcePiece;
+      const sourceSquare = toAlgebraic(from);
+      effects = effects.map(item => ({
+        ...item,
+        targetSquare: !PIECE_BOUND_CARD_EFFECTS.has(item.effectType)
+          ? item.targetSquare
+          : item.targetSquare === sourceSquare
+            ? square
+            : item.targetSquare === square ? sourceSquare : item.targetSquare,
+      }));
+      break;
+    }
+    case 'teleport': {
+      if (!from || nextBoard[position.row][position.col]) return;
+      const sourceSquare = toAlgebraic(from);
+      nextBoard[position.row][position.col] = nextBoard[from.row][from.col];
+      nextBoard[from.row][from.col] = null;
+      effects = effects.map(item => ({
+        ...item,
+        targetSquare: item.targetSquare === sourceSquare &&
+          PIECE_BOUND_CARD_EFFECTS.has(item.effectType)
+          ? square
+          : item.targetSquare,
+      }));
+      break;
+    }
+    case 'poison':
+      effects = [...effects, effect('poison', card.card.duration ?? 3, square, card.card.value ?? 2)];
+      break;
     case 'tele': {
       const fromPosition = from;
       if (!fromPosition) return;
@@ -390,7 +495,10 @@ function completeTargetCard(
       return;
   }
 
-  const boardChanges = ['portal', 'start', 'fortune', 'bring_back', 'tele', 'transformer'].includes(effectType);
+  const boardChanges = [
+    'portal', 'start', 'fortune', 'bring_back', 'resurrect', 'swap',
+    'tele', 'teleport', 'transformer',
+  ].includes(effectType);
   if ((effectType === 'portal' || effectType === 'start') && from) {
     const firstSquare = toAlgebraic(from);
     const secondSquare = square;
@@ -455,6 +563,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   targetingStep: null,
   targetingFrom: null,
   cardUsedThisTurn: false,
+  cardError: null,
+  revealedMove: null,
   previousBoard: null,
   previousTurn: null,
 
@@ -496,6 +606,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       targetingStep: null,
       targetingFrom: null,
       cardUsedThisTurn: false,
+      cardError: null,
+      revealedMove: null,
       previousBoard: null,
       previousTurn: null,
       isPromoting: false,
@@ -507,7 +619,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
   // Select a square on the board
   selectSquare: (pos) => {
-    const { board, currentTurn, playerColor, mode, selectedSquare, validMoves, status, targetingCard } = get();
+    const { board, currentTurn, playerColor, selectedSquare, validMoves, status, targetingCard, mode } = get();
     if (status !== 'playing') return;
     if (targetingCard) {
       get().selectCardTarget(pos);
@@ -546,7 +658,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (captured) {
       const damageMultiplier = get().activeEffects.some(e =>
         e.isActive && (
-          e.effectType === 'double_damage' ||
+          (e.effectType === 'double_damage' && e.targetPlayerId === currentTurn) ||
           (e.effectType === 'high_risk' && e.targetSquare === toAlgebraic(from) && e.turnsRemaining > 0)
         ),
       ) ? 2 : 1;
@@ -574,6 +686,10 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       if (remainingDamage > 0) {
         get().applyDamage(targetColor, remainingDamage);
       }
+      const reflection = get().activeEffects
+        .filter(effect => effect.isActive && effect.effectType === 'mirror' && effect.targetPlayerId === targetColor)
+        .reduce((total, effect) => total + Math.floor(remainingDamage * effect.value), 0);
+      if (reflection > 0) get().applyDamage(currentTurn, reflection);
     }
 
     const nextTurn = currentTurn === 'white' ? 'black' : 'white';
@@ -620,6 +736,12 @@ export const useGameStore = create<GameStore>()((set, get) => ({
         PIECE_BOUND_CARD_EFFECTS.has(effect.effectType)
         ? destinationSquare
         : effect.targetSquare;
+      const ticksThisMove = effect.effectType === 'poison'
+        ? effect.targetPlayerId !== currentTurn
+        : ['double_damage', 'mirror', 'shield'].includes(effect.effectType)
+          ? effect.targetPlayerId === currentTurn
+          : true;
+      if (!ticksThisMove) return [{ ...effect, targetSquare }];
       if (effect.effectType === 'high_risk' && effect.turnsRemaining <= 1) {
         return [{ ...effect, targetSquare, turnsRemaining: 9999, isActive: true }];
       }
@@ -632,8 +754,20 @@ export const useGameStore = create<GameStore>()((set, get) => ({
         isActive: true,
       }];
     });
+    const expiredWhiteShield = activeEffects
+      .filter(effect => effect.effectType === 'shield' && effect.targetPlayerId === 'white'
+        && effect.turnsRemaining <= 1 && currentTurn === 'white')
+      .reduce((total, effect) => total + effect.value, 0);
+    const expiredBlackShield = activeEffects
+      .filter(effect => effect.effectType === 'shield' && effect.targetPlayerId === 'black'
+        && effect.turnsRemaining <= 1 && currentTurn === 'black')
+      .reduce((total, effect) => total + effect.value, 0);
     activeEffects
-      .filter(effect => effect.effectType === 'mosquito' && effect.targetPlayerId !== currentTurn)
+      .filter(effect =>
+        ['mosquito', 'poison'].includes(effect.effectType) &&
+        effect.targetPlayerId !== currentTurn &&
+        effect.turnsRemaining > 0,
+      )
       .forEach(effect => {
         get().applyDamage(effect.targetPlayerId === 'white' ? 'black' : 'white', effect.value);
       });
@@ -665,10 +799,17 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       lastMove: { from, to },
       inCheck,
       timer: newTimer,
+      whiteHP: expiredWhiteShield > 0
+        ? { ...get().whiteHP, shield: Math.max(0, get().whiteHP.shield - expiredWhiteShield) }
+        : get().whiteHP,
+      blackHP: expiredBlackShield > 0
+        ? { ...get().blackHP, shield: Math.max(0, get().blackHP.shield - expiredBlackShield) }
+        : get().blackHP,
       status: gameResult ? 'finished' : 'playing',
       gameResult,
       showGameOverModal,
       activeEffects: updatedEffects,
+      revealedMove: currentTurn === playerColor ? get().revealedMove : null,
     });
   },
 
@@ -687,7 +828,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
     const targeted = new Set([
       'pawn_step', 'freeze', 'trump', 'high_risk', 'arsenal', 'portal',
-      'start', 'fortune', 'bring_back', 'transformer', 'tele', 'mosquito',
+      'start', 'fortune', 'bring_back', 'resurrect', 'swap', 'poison',
+      'teleport', 'transformer', 'tele', 'mosquito',
     ]);
     if (targeted.has(card.card.effectType)) {
       set({
@@ -708,6 +850,26 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (!targetingCard) return;
     const effect = targetingCard.card.effectType;
     const piece = board[pos.row]?.[pos.col];
+    if (effect === 'swap' || effect === 'teleport') {
+      if (!targetingFrom) {
+        const validSource = piece?.color === playerColor && piece.type !== 'king';
+        if (validSource) set({
+          targetingFrom: pos,
+          targetingStep: 'second',
+          validMoves: getTargetPositions(effect, board, playerColor, pos),
+        });
+        return;
+      }
+      if (effect === 'swap') {
+        if (piece?.color === playerColor && piece.type !== 'king'
+          && (pos.row !== targetingFrom.row || pos.col !== targetingFrom.col)) {
+          completeTargetCard(targetingCard, board, pos, targetingFrom, get, set);
+        }
+      } else if (!piece) {
+        completeTargetCard(targetingCard, board, pos, targetingFrom, get, set);
+      }
+      return;
+    }
     if (effect === 'tele') {
       if (piece?.color === playerColor) {
         completeTargetCard(targetingCard, board, pos, pos, get, set);
@@ -737,7 +899,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       completeTargetCard(targetingCard, swapped, pos, targetingFrom, get, set);
       return;
     }
-    if (!piece && ['fortune', 'bring_back', 'trump'].includes(effect)) {
+    if (!piece && ['fortune', 'bring_back', 'resurrect', 'trump'].includes(effect)) {
       completeTargetCard(targetingCard, board, pos, null, get, set);
       return;
     }
@@ -745,7 +907,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       completeTargetCard(targetingCard, board, pos, null, get, set);
       return;
     }
-    const mustBeEnemy = ['freeze', 'high_risk', 'mosquito'].includes(effect);
+    const mustBeEnemy = ['freeze', 'high_risk', 'mosquito', 'poison'].includes(effect);
     if (piece && (mustBeEnemy ? piece.color !== playerColor : piece.color === playerColor)) {
       completeTargetCard(targetingCard, board, pos, null, get, set);
     }
@@ -829,6 +991,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       targetingStep: null,
       targetingFrom: null,
       cardUsedThisTurn: false,
+      cardError: null,
+      revealedMove: null,
       previousBoard: null,
       previousTurn: null,
       isPromoting: false,

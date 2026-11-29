@@ -4,6 +4,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View, Text, StyleSheet, ScrollView, SafeAreaView, ActivityIndicator } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { SPACING, FONT_SIZES, FONT_WEIGHTS } from '../../constants/theme';
 import { COLORS as DARK_COLORS, LIGHT_COLORS } from '../../constants/arcane-colors';
 import { ShopItem, useShopStore } from '../../store/shopStore';
@@ -20,8 +22,10 @@ import {
   purchaseIapProduct,
 } from '../../services/iap/revenueCat';
 import { useArcaneThemeStore } from '../../store/arcaneThemeStore';
+import { MainTabParamList } from '../../navigation/types';
 
 export const ShopScreen: React.FC = () => {
+  const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList, 'Shop'>>();
   const isDark = useArcaneThemeStore(state => state.isDark);
   const colors = isDark ? DARK_COLORS : LIGHT_COLORS;
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -113,6 +117,7 @@ export const ShopScreen: React.FC = () => {
     { id: 'card', name: 'Thẻ Bài' },
     { id: 'bundle', name: 'Gói Ưu Đãi' },
     { id: 'currency', name: 'Tiền Tệ' },
+    { id: 'deck', name: 'Quản Lí Thẻ' },
   ];
 
   const filteredItems = selectedCategory === 'all' 
@@ -210,7 +215,13 @@ export const ShopScreen: React.FC = () => {
             <GradientButton
               key={cat.id}
               title={cat.name}
-              onPress={() => setCategory(cat.id)}
+              onPress={() => {
+                if (cat.id === 'deck') {
+                  navigation.navigate('Cards');
+                  return;
+                }
+                setCategory(cat.id);
+              }}
               variant={selectedCategory === cat.id ? 'primary' : 'outline'}
               size="small"
               style={styles.categoryButton}
@@ -254,7 +265,7 @@ export const ShopScreen: React.FC = () => {
                   key={item.id}
                   item={item}
                   isDark={isDark}
-                  onPress={() => {}}
+                  onPress={() => Alert.alert(item.name, item.description)}
                   onBuy={() => handleBuy(item)}
                   isLoading={purchasingId === item.id}
                   disabled={Boolean(purchasingId) || !isAuthenticated || (item.stock !== null && item.stock !== undefined && item.stock === 0)}
@@ -273,7 +284,7 @@ export const ShopScreen: React.FC = () => {
                 key={item.id}
                 item={item}
                 isDark={isDark}
-                onPress={() => {}}
+                onPress={() => Alert.alert(item.name, item.description)}
                 onBuy={() => handleBuy(item)}
                 isLoading={purchasingId === item.id}
                 disabled={Boolean(purchasingId) || !isAuthenticated || (item.stock !== null && item.stock !== undefined && item.stock === 0)}

@@ -144,9 +144,18 @@ export const useShopStore = create<ShopStore>()(persist((set, get) => ({
   }),
 
   applyPurchase: (itemId, ownedQuantity) => set(state => {
-    const items = state.items.map(item => item.id === itemId
-      ? { ...item, ownedQuantity, isOwned: ownedQuantity > 0 }
-      : item);
+    const items = state.items.map(item => {
+      if (item.id !== itemId) return item;
+      const stock = item.stock === null || item.stock === undefined || item.stock < 0
+        ? item.stock
+        : Math.max(0, item.stock - 1);
+      return {
+        ...item,
+        ownedQuantity,
+        isOwned: ownedQuantity > 0,
+        stock,
+      };
+    });
     return { items, featuredItems: items.filter(item => item.isFeatured) };
   }),
 
