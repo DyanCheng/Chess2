@@ -26,7 +26,7 @@ export const serverConfig = {
   async setUrl(value: string): Promise<void> {
     const url = value.trim().replace(/\/+$/, '');
     if (url && !/^https?:\/\/[^\s/]+(?::\d+)?$/.test(url)) {
-      throw new Error('Nhập địa chỉ dạng http://192.168.1.10:8081');
+      throw new Error('Nhập địa chỉ dạng http://192.168.1.10:8082');
     }
     await AsyncStorage.setItem(URL_KEY, url);
     cachedUrl = url;
