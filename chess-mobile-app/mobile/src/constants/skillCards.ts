@@ -34,8 +34,8 @@ const defineCard = (
   effectAnimation: effectType,
   price: 0,
   currencyType: 'gold',
-  isOwned: true,
-  quantity: 1,
+  isOwned: false,
+  quantity: 0,
   maxPerGame: 1,
   cooldownTurns: 0,
 });

@@ -104,6 +104,7 @@ export class ShopService {
         message.includes('IDEMPOTENCY_KEY_REUSED') ||
         message.includes('ITEM_INACTIVE') ||
         message.includes('OUT_OF_STOCK') ||
+        message.includes('INVALID_ITEM_PRICE') ||
         message.includes('INVALID_CARD_REFERENCE') ||
         message.includes('INVALID_ITEM_REWARD') ||
         message.includes('UNSUPPORTED_ITEM_TYPE') ||

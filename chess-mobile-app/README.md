@@ -79,6 +79,8 @@ Backend xử lý đăng ký/đăng nhập bằng Supabase Auth; hồ sơ đượ
 
 MCP đã xác nhận database và luồng ghi `matches` thật bằng transaction rollback. Hồ sơ, ví, bảng xếp hạng, cửa hàng, bộ sưu tập thẻ, tiến độ giải đố và lịch sử PvP được đọc từ Supabase qua backend; dữ liệu PvE vẫn lưu cục bộ. Chi tiết/replay của một ván chỉ mở cho người tham gia. Socket.IO yêu cầu Supabase access token cho PvP và phòng tùy chỉnh.
 
+Shop và bộ bài cần các migration `20261129120000_add_shop_card_effect_types.sql`, `20261129120100_complete_shop_card_catalog.sql` và `20261129120200_consume_owned_cards.sql` sau migration shop an toàn hiện có. Migration cuối tạo RPC tiêu hao thẻ có khóa idempotency; không tự chạy migration lên project dùng chung khi chưa review. Trong app, người chơi chọn tối đa ba loại thẻ đang sở hữu và server trừ kho khi thẻ được kích hoạt.
+
 Phần PvP, presence và phòng tùy chỉnh hiện vẫn dùng trạng thái trong bộ nhớ để phản hồi thời gian thực. Vì vậy backend **chưa khôi phục ván/phòng đang hoạt động sau khi khởi động lại** và chỉ nên chạy một replica trong bản demo. Trước khi scale nhiều replica cần chuyển room/presence/rate-limit sang Redis hoặc hạ tầng dùng chung.
 
 ## Kết nối PvP

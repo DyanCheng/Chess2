@@ -3,144 +3,161 @@
 // ============================================================
 
 import { create } from 'zustand';
-import { Card, CardDeck, CardInHand } from '../types/card';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Card, CardEffectType, CardInHand } from '../types/card';
 import { ALL_CARDS } from '../constants/cards';
-import { SKILL_CARDS } from '../constants/skillCards';
+
+export interface ServerFunctionCard {
+  id: string;
+  name: string;
+  description: string;
+  effectType: string;
+  value: number;
+  quantity: number;
+}
+
+const EFFECT_TYPES: Record<string, CardEffectType> = {
+  DOUBLE_DAMAGE: 'double_damage',
+  HEAL: 'heal',
+  SHIELD: 'shield',
+  EXTRA_MOVE: 'extra_move',
+  FREEZE: 'freeze',
+  FREEZE_PIECE: 'freeze',
+  RESURRECT: 'resurrect',
+  SWAP: 'swap',
+  REVEAL: 'reveal',
+  TIME_BONUS: 'time_bonus',
+  POISON: 'poison',
+  MIRROR: 'mirror',
+  TELEPORT: 'teleport',
+  FORTIFY: 'fortify',
+};
 
 interface CardStore {
   ownedCards: Card[];
-  activeDeck: CardDeck | null;
+  activeDeckCardIds: string[];
   allCards: Card[];
 
   // Actions
   setOwnedCards: (cards: Card[]) => void;
-  buyCard: (cardId: string) => boolean;
-  syncServerCard: (card: {
-    id: string;
-    name: string;
-    description: string;
-    effectType: string;
-    value: number;
-    quantity: number;
-  }) => void;
-  setActiveDeck: (deck: CardDeck) => void;
+  setServerInventory: (cards: ServerFunctionCard[]) => void;
+  syncServerCard: (card: ServerFunctionCard) => void;
+  toggleDeckCard: (cardId: string) => boolean;
   getHandCards: () => CardInHand[];
 }
 
-export const useCardStore = create<CardStore>()((set, get) => ({
-  ownedCards: ALL_CARDS.filter((_, i) => i < 4).map(c => ({ ...c, isOwned: true, quantity: 2 })),
-  activeDeck: null,
+function mapServerCard(serverCard: ServerFunctionCard): Card {
+  const effectType = EFFECT_TYPES[serverCard.effectType.toUpperCase()];
+  if (!effectType) {
+    throw new Error(`Loại hiệu ứng thẻ không được hỗ trợ: ${serverCard.effectType}`);
+  }
+  const template = ALL_CARDS.find(card => card.effectType === effectType);
+  if (!template) {
+    throw new Error(`Chưa có thiết kế thẻ cho hiệu ứng: ${serverCard.effectType}`);
+  }
+  return {
+    ...template,
+    id: serverCard.id,
+    serverId: serverCard.id,
+    name: serverCard.name,
+    description: serverCard.description || template.description,
+    effectType,
+    value: serverCard.value,
+    isOwned: serverCard.quantity > 0,
+    quantity: serverCard.quantity,
+  };
+}
+
+function cardServerId(card: Card): string {
+  return card.serverId ?? card.id;
+}
+
+export const useCardStore = create<CardStore>()(persist((set, get) => ({
+  ownedCards: [],
+  activeDeckCardIds: [],
   allCards: ALL_CARDS,
 
-  setOwnedCards: (cards) => set({ ownedCards: cards }),
+  setOwnedCards: (cards) => set(state => {
+    const ownedCards = cards.filter(card => card.quantity > 0).map(card => ({ ...card, isOwned: true }));
+    const ownedIds = new Set(ownedCards.map(cardServerId));
+    return {
+      ownedCards,
+      activeDeckCardIds: state.activeDeckCardIds.filter(id => ownedIds.has(id)),
+    };
+  }),
 
-  buyCard: (cardId) => {
-    const card = ALL_CARDS.find(c => c.id === cardId);
-    if (!card) return false;
+  setServerInventory: (serverCards) => set(state => {
+    const cards = serverCards.map(mapServerCard);
+    const ownedCards = cards.filter(card => card.quantity > 0);
+    const ownedIds = new Set(ownedCards.map(cardServerId));
+    return {
+      allCards: cards,
+      ownedCards,
+      activeDeckCardIds: state.activeDeckCardIds.filter(id => ownedIds.has(id)),
+    };
+  }),
 
+  syncServerCard: (serverCard) => {
+    const syncedCard = mapServerCard(serverCard);
     set(state => {
-      const existing = state.ownedCards.find(c => c.id === cardId);
-      if (existing) {
-        return {
-          ownedCards: state.ownedCards.map(c =>
-            c.id === cardId ? { ...c, quantity: c.quantity + 1 } : c
-          ),
-        };
-      }
+      const allCards = [
+        ...state.allCards.filter(card =>
+          cardServerId(card) !== serverCard.id && card.effectType !== syncedCard.effectType,
+        ),
+        { ...syncedCard, isOwned: false, quantity: 0 },
+      ];
+      const ownedCards = [
+        ...state.ownedCards.filter(card =>
+          cardServerId(card) !== serverCard.id && card.effectType !== syncedCard.effectType,
+        ),
+        ...(syncedCard.quantity > 0 ? [syncedCard] : []),
+      ];
+      const ownedIds = new Set(ownedCards.map(cardServerId));
       return {
-        ownedCards: [...state.ownedCards, { ...card, isOwned: true, quantity: 1 }],
+        allCards,
+        ownedCards,
+        activeDeckCardIds: state.activeDeckCardIds.filter(id => ownedIds.has(id)),
       };
     });
+  },
+
+  toggleDeckCard: (cardId) => {
+    const state = get();
+    const card = state.ownedCards.find(item => cardServerId(item) === cardId || item.id === cardId);
+    if (!card || card.quantity <= 0) return false;
+    const id = cardServerId(card);
+    if (state.activeDeckCardIds.includes(id)) {
+      set({ activeDeckCardIds: state.activeDeckCardIds.filter(selectedId => selectedId !== id) });
+      return true;
+    }
+    if (state.activeDeckCardIds.length >= 3) return false;
+    set({ activeDeckCardIds: [...state.activeDeckCardIds, id] });
     return true;
   },
 
-  syncServerCard: (serverCard) => {
-    const effectTypes = {
-      DOUBLE_DAMAGE: 'double_damage',
-      HEAL: 'heal',
-      SHIELD: 'shield',
-      EXTRA_MOVE: 'extra_move',
-      FREEZE_PIECE: 'freeze',
-      RESURRECT: 'resurrect',
-      SWAP: 'swap',
-      REVEAL: 'reveal',
-      TIME_BONUS: 'time_bonus',
-      POISON: 'poison',
-      MIRROR: 'mirror',
-      TELEPORT: 'teleport',
-      FORTIFY: 'fortify',
-    } as const;
-    const effectType = effectTypes[serverCard.effectType as keyof typeof effectTypes];
-    if (!effectType) throw new Error(`Unsupported server card effect: ${serverCard.effectType}`);
-
-    set(state => {
-      const catalogIndexExact = state.allCards.findIndex(card =>
-        card.id === serverCard.id || card.serverId === serverCard.id,
-      );
-      const catalogIndex = catalogIndexExact >= 0
-        ? catalogIndexExact
-        : state.allCards.findIndex(card =>
-            card.name === serverCard.name && card.effectType === effectType,
-          );
-      const existingIndex = state.ownedCards.findIndex(card =>
-        card.id === serverCard.id || card.serverId === serverCard.id,
-      );
-      const matchingIndex = existingIndex >= 0
-        ? existingIndex
-        : state.ownedCards.findIndex(card =>
-            card.name === serverCard.name && card.effectType === effectType,
-          );
-      const template = matchingIndex >= 0
-        ? state.ownedCards[matchingIndex]
-        : catalogIndex >= 0
-          ? state.allCards[catalogIndex]
-          : ALL_CARDS.find(card => card.effectType === effectType);
-
-      const syncedCard: Card = {
-        ...(template ?? {
-          rarity: 'common',
-          manaCost: 0,
-          iconUrl: 'card',
-          effectAnimation: '',
-          price: 0,
-          currencyType: 'gold',
-          maxPerGame: 1,
-          cooldownTurns: 0,
-        }),
-        id: serverCard.id,
-        serverId: serverCard.id,
-        name: serverCard.name,
-        description: serverCard.description,
-        effectType,
-        value: serverCard.value,
-        isOwned: serverCard.quantity > 0,
-        quantity: serverCard.quantity,
-      };
-
-      const ownedCards = matchingIndex >= 0
-        ? state.ownedCards.map((card, index) => index === matchingIndex ? syncedCard : card)
-        : serverCard.quantity > 0 ? [...state.ownedCards, syncedCard] : state.ownedCards;
-      const allCards = catalogIndex >= 0
-        ? state.allCards.map((card, index) => index === catalogIndex ? syncedCard : card)
-        : [...state.allCards, syncedCard];
-      return { ownedCards, allCards };
-    });
-  },
-
-  setActiveDeck: (deck) => set({ activeDeck: deck }),
-
   getHandCards: () => {
-    const deck = [...SKILL_CARDS];
+    const state = get();
+    const deck = state.activeDeckCardIds.flatMap(id => {
+      const card = state.ownedCards.find(item => cardServerId(item) === id);
+      if (!card || card.quantity <= 0) return [];
+      const copies = Math.min(card.quantity, card.maxPerGame);
+      return Array.from({ length: copies }, () => card);
+    });
     for (let index = deck.length - 1; index > 0; index -= 1) {
       const swapIndex = Math.floor(Math.random() * (index + 1));
       [deck[index], deck[swapIndex]] = [deck[swapIndex], deck[index]];
     }
-    return deck.map(card => ({
+    return deck.map((card, index) => ({
         card,
-        instanceId: `${card.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        instanceId: `${cardServerId(card)}_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 8)}`,
         isUsable: true,
         cooldownRemaining: 0,
         usesRemaining: 1,
       }));
   },
+}), {
+  name: 'arcane-card-deck-v1',
+  storage: createJSONStorage(() => AsyncStorage),
+  partialize: state => ({ activeDeckCardIds: state.activeDeckCardIds }),
 }));

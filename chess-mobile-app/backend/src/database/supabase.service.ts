@@ -285,6 +285,70 @@ export class SupabaseService {
     }));
   }
 
+  async getFunctionCards(userId: string, ownedOnly = false) {
+    const client = this.adminClient();
+    const { data: activeShopItems, error: shopItemsError } = await client
+      .from('shop_items')
+      .select('reference_id')
+      .eq('item_type', 'CARD')
+      .eq('is_active', true);
+    if (shopItemsError) {
+      throw new Error(`Supabase active card shop items select: ${shopItemsError.message}`);
+    }
+
+    const activeCardIds = [...new Set(
+      (activeShopItems ?? [])
+        .map(item => item.reference_id)
+        .filter((id): id is string => typeof id === 'string'),
+    )];
+    if (!activeCardIds.length) return [];
+
+    const [{ data: definitions, error: definitionsError }, { data: inventory, error: inventoryError }] =
+      await Promise.all([
+        client
+          .from('function_cards')
+          .select('id,name,description,effect_type,effect_value,price')
+          .in('id', activeCardIds)
+          .eq('is_active', true),
+        client.from('user_cards').select('card_id,quantity').eq('user_id', userId),
+      ]);
+    if (definitionsError) {
+      throw new Error(`Supabase function cards select: ${definitionsError.message}`);
+    }
+    if (inventoryError) {
+      throw new Error(`Supabase card inventory select: ${inventoryError.message}`);
+    }
+
+    const quantities = new Map<string, number>();
+    for (const card of inventory ?? []) {
+      quantities.set(card.card_id, (quantities.get(card.card_id) ?? 0) + Number(card.quantity));
+    }
+
+    return (definitions ?? [])
+      .map(card => ({
+        id: card.id,
+        name: card.name,
+        description: card.description ?? '',
+        effectType: String(card.effect_type),
+        value: Number(card.effect_value ?? 0),
+        price: Number(card.price ?? 0),
+        quantity: quantities.get(card.id) ?? 0,
+      }))
+      .filter(card => !ownedOnly || card.quantity > 0);
+  }
+
+  async consumeOwnedCard(input: { userId: string; cardId: string; idempotencyKey: string }) {
+    const { data, error } = await this.adminClient().rpc('consume_owned_card', {
+      p_user_id: input.userId,
+      p_card_id: input.cardId,
+      p_idempotency_key: input.idempotencyKey,
+    });
+    if (error) throw new Error(`Supabase card consumption: ${error.message}`);
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result) throw new Error('Supabase card consumption did not return a result');
+    return result as { card_id: string; quantity: number | string; replayed: boolean };
+  }
+
   async insertSecurityLog(input: {
     action: string;
     ipAddress?: string;

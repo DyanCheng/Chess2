@@ -59,6 +59,12 @@ export interface ServerCard {
   quantity: number;
 }
 
+export interface CardConsumptionResponse {
+  cardId: string;
+  quantity: number;
+  replayed: boolean;
+}
+
 export interface GameModeDefinition {
   id: string;
   code: string;
@@ -344,6 +350,13 @@ class ApiService {
 
   async getAllCards() {
     return this.request<{ cards: ServerCard[] }>('GET', '/cards/all');
+  }
+
+  async consumeCard(cardId: string, idempotencyKey: string) {
+    return this.request<CardConsumptionResponse>('POST', '/cards/consume', {
+      card_id: cardId,
+      idempotency_key: idempotencyKey,
+    });
   }
 }
 
