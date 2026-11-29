@@ -3,6 +3,8 @@ import { apiService, AuthSessionResponse } from '../services/api/apiService';
 import { SupabaseAuthError, supabaseAuth } from '../services/supabaseAuth';
 import { authTokenStorage } from '../services/authTokenStorage';
 import { resetIapUser } from '../services/iap/revenueCat';
+import { mapRemoteProfile, mapRemoteStats } from '../services/playerSession';
+import { createEmptyPlayerStats, usePlayerStore } from './playerStore';
 
 interface AuthState {
   isAuthenticated: boolean;
@@ -26,11 +28,18 @@ async function saveSession(session: Pick<AuthSessionResponse, 'accessToken' | 'r
   if (!session.accessToken || !session.refreshToken) throw new Error('Không nhận được phiên đăng nhập hợp lệ.');
   apiService.setToken(session.accessToken);
   try {
-    const profile = await apiService.getProfile();
+    const [profile, stats] = await Promise.all([
+      apiService.getProfile(),
+      apiService.getStats(),
+    ]);
     if (profile.error || !profile.data) {
       throw new Error(profile.error || 'Không thể tải hồ sơ người chơi.');
     }
     await authTokenStorage.setRefreshToken(session.refreshToken);
+    usePlayerStore.getState().setProfile(mapRemoteProfile(profile.data));
+    usePlayerStore.getState().setStats(
+      stats.data ? mapRemoteStats(stats.data) : createEmptyPlayerStats(),
+    );
     return {
       isAuthenticated: true,
       isGuest: false,
@@ -69,13 +78,17 @@ export const useAuthStore = create<AuthState>()((set) => ({
         await authTokenStorage.deleteRefreshToken();
       }
       apiService.clearToken();
+      usePlayerStore.getState().resetGuestProfile();
       set({ isAuthenticated: false, userId: null, email: null, username: null });
     } finally {
       set({ isHydrated: true });
     }
   },
 
-  enterGuestMode: () => set({ isGuest: true }),
+  enterGuestMode: () => {
+    usePlayerStore.getState().resetGuestProfile();
+    set({ isGuest: true });
+  },
 
   exitGuestMode: () => set({ isGuest: false }),
 
@@ -115,6 +128,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
     await resetIapUser().catch(() => undefined);
     await authTokenStorage.deleteRefreshToken();
     apiService.clearToken();
+    usePlayerStore.getState().resetGuestProfile();
     set({
       isAuthenticated: false,
       isGuest: false,

@@ -5,8 +5,38 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PlayerProfile, PlayerStats, PlayerCurrency } from '../types/player';
+import { PlayerProfile, PlayerStats } from '../types/player';
 import { LEVEL_XP_TABLE } from '../constants/game';
+
+export const createGuestProfile = (): PlayerProfile => ({
+  id: 'guest',
+  username: 'Khách',
+  avatarUrl: '',
+  level: 1,
+  experience: 0,
+  experienceToNextLevel: 100,
+  rating: 1000,
+  gold: 0,
+  gems: 0,
+  maxHP: 40,
+  currentHP: 40,
+  wins: 0,
+  losses: 0,
+  draws: 0,
+  createdAt: new Date().toISOString(),
+  lastOnline: new Date().toISOString(),
+});
+
+export const createEmptyPlayerStats = (): PlayerStats => ({
+  totalGames: 0,
+  winRate: 0,
+  avgGameDuration: 0,
+  longestWinStreak: 0,
+  currentWinStreak: 0,
+  favoriteOpening: '',
+  totalCardsUsed: 0,
+  totalPiecesCaptured: 0,
+});
 
 interface PlayerStore {
   profile: PlayerProfile | null;
@@ -16,6 +46,7 @@ interface PlayerStore {
   // Actions
   setProfile: (profile: PlayerProfile) => void;
   setStats: (stats: PlayerStats) => void;
+  resetGuestProfile: () => void;
   addGold: (amount: number) => void;
   addGems: (amount: number) => void;
   setCurrency: (gold: number, gems: number) => void;
@@ -27,38 +58,16 @@ interface PlayerStore {
 }
 
 export const usePlayerStore = create<PlayerStore>()(persist((set) => ({
-  profile: {
-    id: 'player_1',
-    username: 'Khách',
-    avatarUrl: '',
-    level: 1,
-    experience: 0,
-    experienceToNextLevel: 100,
-    rating: 1000,
-    gold: 0,
-    gems: 0,
-    maxHP: 40,
-    currentHP: 40,
-    wins: 0,
-    losses: 0,
-    draws: 0,
-    createdAt: new Date().toISOString(),
-    lastOnline: new Date().toISOString(),
-  },
-  stats: {
-    totalGames: 0,
-    winRate: 0,
-    avgGameDuration: 0,
-    longestWinStreak: 0,
-    currentWinStreak: 0,
-    favoriteOpening: '',
-    totalCardsUsed: 0,
-    totalPiecesCaptured: 0,
-  },
+  profile: createGuestProfile(),
+  stats: createEmptyPlayerStats(),
   isLoading: false,
 
   setProfile: (profile) => set({ profile }),
   setStats: (stats) => set({ stats }),
+  resetGuestProfile: () => set({
+    profile: createGuestProfile(),
+    stats: createEmptyPlayerStats(),
+  }),
 
   addGold: (amount) => {
     set(state => ({
