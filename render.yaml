@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: arcane-chess-backend-preview
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: backup_main
+    rootDir: chess-mobile-app/backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: REVENUECAT_SECRET_API_KEY
+        sync: false

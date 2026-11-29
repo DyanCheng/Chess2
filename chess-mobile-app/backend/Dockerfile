@@ -21,7 +21,7 @@ COPY --from=build /usr/src/app/dist ./dist
 
 USER node
 
-# Fly.io requirements for exposing port
+# Hosting platforms inject PORT; 8080 remains the local/default value.
 ENV PORT=8080
 EXPOSE 8080
 

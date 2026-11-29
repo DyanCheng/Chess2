@@ -81,4 +81,6 @@ jobs:
       - name: Trigger EAS build
         # Pull requests are validated by mobile-ci.yml; cloud builds start only
         # after code reaches backup_main/main (or through manual dispatch).
-        run: eas build --platform android --profile "$BUILD_PROFILE" --non-interactive --no-wait
+        # Wait so the Actions log contains the final download URL instead of
+        # finishing immediately after the cloud job is queued.
+        run: eas build --platform android --profile "$BUILD_PROFILE" --non-interactive --wait
