@@ -17,6 +17,7 @@ interface ChessBoardProps {
   board: BoardState;
   selectedSquare: BoardPosition | null;
   validMoves: BoardPosition[];
+  effectSquares?: BoardPosition[];
   lastMove: { from: BoardPosition; to: BoardPosition } | null;
   onSquarePress: (pos: BoardPosition) => void;
   isFlipped?: boolean;
@@ -27,6 +28,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   board,
   selectedSquare,
   validMoves,
+  effectSquares = [],
   lastMove,
   onSquarePress,
   isFlipped = false,
@@ -46,6 +48,10 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
       (lastMove.from.row === row && lastMove.from.col === col) ||
       (lastMove.to.row === row && lastMove.to.col === col)
     );
+  };
+
+  const isEffectSquare = (row: number, col: number) => {
+    return effectSquares.some(square => square.row === row && square.col === col);
   };
 
   const rows = useMemo(() => {
@@ -90,6 +96,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                       isSelected={isSelected}
                       isValidMove={isValidMove}
                       isLastMove={isLastMove}
+                      isEffectSquare={isEffectSquare(row, col)}
                       isCapture={isValidMove && piece !== null}
                       size={SQUARE_SIZE}
                       onPress={() => isInteractive && onSquarePress({ row, col })}

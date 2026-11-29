@@ -72,12 +72,15 @@ adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
 
 1. Project `S.A.N.D` đã được nối qua MCP. Hai migration đã áp dụng và được lưu trong [supabase/migrations](supabase/migrations): migration đầu tiên căn chỉnh backend với `matches`, `match_players`, `match_moves`, thêm RLS/index; migration sau loại bỏ index trùng. Không chạy các file cũ trong `database/migrations/` lên project này.
 2. `.env` cục bộ đã có URL và publishable key. Thêm `SUPABASE_SECRET_KEY` từ Supabase Dashboard → Settings → API Keys trước khi chạy backend. Backend cũng nhận tên biến cũ `SUPABASE_ANON_KEY`/`SUPABASE_SERVICE_ROLE_KEY` khi chạy trực tiếp. **Không đặt secret/service-role key trong mobile hoặc commit `.env`.**
-3. Chạy `docker compose up --build -d backend`. Kiểm tra `http://localhost:8080/health/database`: phải trả `{"status":"connected"}`. Endpoint `/health` chỉ kiểm tra tiến trình backend, không xác nhận Supabase.
-4. Trong app Expo Go, vào **Cài đặt**, lưu URL backend qua IP LAN (không dùng `localhost` trên điện thoại), bấm **Kiểm tra Supabase**. Ở **Hồ sơ**, chọn **Đăng nhập / Đăng ký**. Nếu Supabase bật xác nhận email, mở email xác nhận rồi đăng nhập. Lịch sử ván của tài khoản nằm ở **Lịch sử → Tải lịch sử online**.
+3. Trước khi dùng shop, áp dụng lần lượt `20261110120000_secure_shop_purchases.sql`, `20261129120000_add_shop_card_effect_types.sql`, `20261129120100_complete_shop_card_catalog.sql`, rồi `20261129120200_consume_owned_cards.sql`. Migration đầu bổ sung catalog và RPC mua an toàn; migration cuối tạo RPC tiêu hao thẻ có khóa idempotency. Không tự chạy migration lên project dùng chung.
+4. Chạy `docker compose up --build -d backend`. Kiểm tra `http://localhost:8080/health/database`: phải trả `{"status":"connected"}`. Endpoint `/health` chỉ kiểm tra tiến trình backend, không xác nhận Supabase.
+5. Trong app Expo Go, vào **Cài đặt**, lưu URL backend qua IP LAN (không dùng `localhost` trên điện thoại), bấm **Kiểm tra Supabase**. Ở **Hồ sơ**, chọn **Đăng nhập / Đăng ký**. Nếu Supabase bật xác nhận email, mở email xác nhận rồi đăng nhập. Lịch sử ván của tài khoản nằm ở **Lịch sử → Tải lịch sử online**.
 
 Backend xử lý đăng ký/đăng nhập bằng Supabase Auth; hồ sơ được đọc/cập nhật qua `GET/PUT /player/profile` với Bearer token và chính sách RLS theo `auth.uid()`. `POST /auth/refresh` làm mới phiên. `GET /matches/history` chỉ trả ván có player ID khớp tài khoản đã xác thực. Refresh token được giữ bằng Expo SecureStore; khóa Supabase đặc quyền chỉ dùng ở backend để lưu `matches`, `match_players` và `match_moves`.
 
-MCP đã xác nhận database và luồng ghi `matches` thật bằng transaction rollback. Phần PvP hiện vẫn dùng trạng thái ván trong bộ nhớ để xử lý thời gian thực; Supabase lưu lịch sử, **chưa khôi phục ván đang chơi sau khi backend khởi động lại**. Socket.IO hiện yêu cầu Supabase access token và kiểm tra người dùng cho từng sự kiện PvP. Cần thêm `SUPABASE_SECRET_KEY` cục bộ để backend có thể ghi ván thật; dữ liệu PvE/cửa hàng/thẻ vẫn cục bộ.
+MCP đã xác nhận database và luồng ghi `matches` thật bằng transaction rollback. Phần PvP hiện vẫn dùng trạng thái ván trong bộ nhớ để xử lý thời gian thực; Supabase lưu lịch sử, **chưa khôi phục ván đang chơi sau khi backend khởi động lại**. Socket.IO hiện yêu cầu Supabase access token và kiểm tra người dùng cho từng sự kiện PvP. Shop, bộ bài PvE và số lượng thẻ sở hữu được đồng bộ với Supabase; trạng thái trận PvE vẫn chạy cục bộ trên thiết bị.
+
+Màn **Quản lý thẻ dùng trong trận** mở từ cửa hàng. Chọn tối đa ba loại thẻ đang sở hữu; mỗi trận rút tối đa năm lá từ số bản sao còn lại, và server trừ kho khi thẻ được kích hoạt. `SKILL_CARDS` chưa có bản ghi catalog/sở hữu không được đưa vào bộ bài.
 
 ## Kết nối PvP
 

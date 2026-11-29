@@ -3,7 +3,7 @@
 // ============================================================
 
 import React, { useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Animated, ActivityIndicator } from 'react-native';
 import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SHADOWS } from '../../constants/theme';
 import { ShopItem } from '../../store/shopStore';
 import { RARITY_CONFIG } from '../../constants/cards';
@@ -12,9 +12,17 @@ interface ShopItemCardProps {
   item: ShopItem;
   onPress: () => void;
   onBuy: () => void;
+  isLoading?: boolean;
+  disabled?: boolean;
 }
 
-export const ShopItemCard: React.FC<ShopItemCardProps> = ({ item, onPress, onBuy }) => {
+export const ShopItemCard: React.FC<ShopItemCardProps> = ({
+  item,
+  onPress,
+  onBuy,
+  isLoading = false,
+  disabled = false,
+}) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -97,14 +105,24 @@ export const ShopItemCard: React.FC<ShopItemCardProps> = ({ item, onPress, onBuy
         </Text>
 
         {/* Price */}
-        {!item.isOwned ? (
-          <TouchableOpacity onPress={onBuy} style={styles.buyButton}>
-            <Text style={styles.priceIcon}>{getPriceIcon()}</Text>
-            <Text style={styles.priceText}>
-              {item.currencyType === 'real'
-                ? (item.localizedPrice || `$${(item.price / 100).toFixed(2)}`)
-                : item.price}
-            </Text>
+        {!item.isOwned || item.canPurchaseMultiple ? (
+          <TouchableOpacity
+            onPress={onBuy}
+            disabled={disabled || isLoading}
+            style={[styles.buyButton, (disabled || isLoading) && styles.buyButtonDisabled]}
+          >
+            {isLoading ? (
+              <ActivityIndicator color={COLORS.textPrimary} />
+            ) : (
+              <>
+                <Text style={styles.priceIcon}>{getPriceIcon()}</Text>
+                <Text style={styles.priceText}>
+                  {item.currencyType === 'real'
+                    ? (item.localizedPrice || `$${(item.price / 100).toFixed(2)}`)
+                    : item.price}
+                </Text>
+              </>
+            )}
           </TouchableOpacity>
         ) : (
           <View style={styles.ownedLabel}>
@@ -184,6 +202,9 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.sm,
     borderRadius: BORDER_RADIUS.full,
     marginTop: SPACING.xs,
+  },
+  buyButtonDisabled: {
+    opacity: 0.5,
   },
   priceIcon: {
     fontSize: 14,

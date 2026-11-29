@@ -15,6 +15,8 @@ interface CardDetailProps {
   onClose: () => void;
   onBuy?: (card: Card) => void;
   showBuyButton?: boolean;
+  onToggleDeck?: (card: Card) => void;
+  isEquipped?: boolean;
 }
 
 export const CardDetail: React.FC<CardDetailProps> = ({
@@ -23,6 +25,8 @@ export const CardDetail: React.FC<CardDetailProps> = ({
   onClose,
   onBuy,
   showBuyButton = false,
+  onToggleDeck,
+  isEquipped = false,
 }) => {
   if (!card) return null;
 
@@ -108,6 +112,16 @@ export const CardDetail: React.FC<CardDetailProps> = ({
             {card.isOwned && (
               <View style={styles.ownedBadge}>
                 <Text style={styles.ownedText}>✅ Đã sở hữu ({card.quantity})</Text>
+              </View>
+            )}
+            {card.isOwned && onToggleDeck && (
+              <View style={styles.deckButton}>
+                <GradientButton
+                  title={isEquipped ? 'Bỏ khỏi bộ bài' : 'Chọn vào bộ bài'}
+                  onPress={() => onToggleDeck(card)}
+                  variant={isEquipped ? 'outline' : 'primary'}
+                  size="medium"
+                />
               </View>
             )}
           </View>
@@ -239,6 +253,10 @@ const styles = StyleSheet.create({
     color: COLORS.success,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
+  },
+  deckButton: {
+    width: '100%',
+    marginTop: SPACING.md,
   },
   closeButton: {
     marginTop: SPACING.xl,

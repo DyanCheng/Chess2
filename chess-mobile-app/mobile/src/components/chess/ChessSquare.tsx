@@ -16,6 +16,7 @@ interface ChessSquareProps {
   isSelected: boolean;
   isValidMove: boolean;
   isLastMove: boolean;
+  isEffectSquare: boolean;
   isCapture: boolean;
   size: number;
   onPress: () => void;
@@ -29,6 +30,7 @@ export const ChessSquare: React.FC<ChessSquareProps> = React.memo(({
   isSelected,
   isValidMove,
   isLastMove,
+  isEffectSquare,
   isCapture,
   size,
   onPress,
@@ -103,6 +105,7 @@ export const ChessSquare: React.FC<ChessSquareProps> = React.memo(({
       {isSelected && (
         <View style={[styles.selectedOverlay, { width: size, height: size }]} />
       )}
+      {isEffectSquare && <View style={[styles.effectOverlay, { width: size, height: size }]} />}
 
       {/* Chess piece */}
       {piece && (
@@ -164,6 +167,12 @@ const styles = StyleSheet.create({
   selectedOverlay: {
     position: 'absolute',
     backgroundColor: COLORS.boardHighlight,
+  },
+  effectOverlay: {
+    position: 'absolute',
+    borderWidth: 2,
+    borderColor: COLORS.danger,
+    backgroundColor: 'rgba(239, 68, 68, 0.18)',
   },
   pieceContainer: {
     alignItems: 'center',
