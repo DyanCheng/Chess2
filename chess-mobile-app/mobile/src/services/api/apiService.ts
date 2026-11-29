@@ -244,8 +244,23 @@ class ApiService {
         body: body ? JSON.stringify(body) : undefined,
       });
 
-      const data = await response.json();
-      return { data: response.ok ? data : null, error: response.ok ? null : data?.message || `HTTP ${response.status}`, status: response.status };
+      const rawBody = await response.text();
+      let data: any = null;
+      if (rawBody) {
+        try {
+          data = JSON.parse(rawBody);
+        } catch {
+          data = rawBody;
+        }
+      }
+      const errorMessage = typeof data === 'object' && data?.message
+        ? data.message
+        : (typeof data === 'string' && data.trim()) || `HTTP ${response.status}`;
+      return {
+        data: response.ok ? data as T : null,
+        error: response.ok ? null : errorMessage,
+        status: response.status,
+      };
     } catch (error: any) {
       return { data: null, error: error.message, status: 0 };
     }

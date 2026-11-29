@@ -1,9 +1,27 @@
 import { Platform } from 'react-native';
-import Purchases, {
-  LOG_LEVEL,
-  PurchasesError,
-  PurchasesStoreProduct,
-} from 'react-native-purchases';
+import type { PurchasesError, PurchasesStoreProduct } from 'react-native-purchases';
+
+type RevenueCatModule = typeof import('react-native-purchases');
+
+let purchasesModule: RevenueCatModule | null | undefined;
+
+function getPurchasesModule(): RevenueCatModule | null {
+  if (purchasesModule !== undefined) return purchasesModule;
+  try {
+    purchasesModule = require('react-native-purchases') as RevenueCatModule;
+  } catch {
+    purchasesModule = null;
+  }
+  return purchasesModule;
+}
+
+function requirePurchasesModule(): RevenueCatModule {
+  const module = getPurchasesModule();
+  if (!module) {
+    throw new Error('Mua hàng không chạy trong Expo Go. Hãy dùng bản EAS development hoặc preview.');
+  }
+  return module;
+}
 
 let activeUserId: string | null = null;
 
@@ -19,6 +37,8 @@ async function configure(userId: string) {
   if (Platform.OS !== 'android') {
     throw new Error('Bản hiện tại mới cấu hình In-App Purchase cho Android');
   }
+
+  const { default: Purchases, LOG_LEVEL } = requirePurchasesModule();
 
   const configured = await Purchases.isConfigured();
   if (!configured) {
@@ -37,6 +57,7 @@ async function configure(userId: string) {
 
 export async function getIapStoreProducts(userId: string, productIds: string[]) {
   await configure(userId);
+  const { default: Purchases } = requirePurchasesModule();
   const products = await Purchases.getProducts(
     productIds,
     Purchases.PRODUCT_CATEGORY.NON_SUBSCRIPTION,
@@ -53,20 +74,27 @@ export async function purchaseIapProduct(
   if (!product) {
     throw new Error(`Google Play chưa trả về sản phẩm ${productId}`);
   }
-  await Purchases.purchaseStoreProduct(product);
+  await requirePurchasesModule().default.purchaseStoreProduct(product);
   return product;
 }
 
 export async function resetIapUser() {
+  const module = getPurchasesModule();
+  if (!module) {
+    activeUserId = null;
+    return;
+  }
   try {
-    if (await Purchases.isConfigured()) await Purchases.logOut();
+    if (await module.default.isConfigured()) await module.default.logOut();
   } finally {
     activeUserId = null;
   }
 }
 
 export function isPurchaseCancelled(reason: unknown) {
+  const module = getPurchasesModule();
+  if (!module) return false;
   return (reason as Partial<PurchasesError>)?.code
-    === Purchases.PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR;
+    === module.default.PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR;
 }
 

@@ -8,6 +8,7 @@ import { PlayerAvatar } from '../../components/common/PlayerAvatar';
 import { GradientButton } from '../../components/common/GradientButton';
 import { useAuthStore } from '../../store/authStore';
 import { apiService } from '../../services/api/apiService';
+import { mapRemoteProfile, mapRemoteStats } from '../../services/playerSession';
 
 export const ProfileScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<any>>();
@@ -25,26 +26,8 @@ export const ProfileScreen = () => {
       apiService.getStats(),
     ]);
     if (profileResponse.data && statsResponse.data) {
-      const remote = profileResponse.data;
-      setProfile({
-        id: remote.id,
-        username: remote.username,
-        avatarUrl: remote.avatarUrl,
-        level: remote.level,
-        experience: remote.experience,
-        experienceToNextLevel: Math.max(100, remote.level * 1000),
-        rating: remote.rating,
-        gold: remote.gold,
-        gems: remote.gems,
-        maxHP: 100,
-        currentHP: 100,
-        wins: remote.wins,
-        losses: remote.losses,
-        draws: remote.draws,
-        createdAt: remote.createdAt,
-        lastOnline: remote.updatedAt,
-      });
-      setStats(statsResponse.data);
+      setProfile(mapRemoteProfile(profileResponse.data));
+      setStats(mapRemoteStats(statsResponse.data));
     } else {
       setLoadError(profileResponse.error || statsResponse.error || 'Không tải được hồ sơ');
     }
