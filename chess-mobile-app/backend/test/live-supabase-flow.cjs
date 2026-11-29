@@ -92,7 +92,7 @@ async function emitAck(socket, event, payload) {
 }
 
 async function main() {
-  const env = loadEnv(path.join(root, '.env'));
+  const env = loadEnv(process.env.TEST_ENV_FILE || path.join(root, '.env'));
   const serverUrl = process.env.TEST_BACKEND_URL || 'http://127.0.0.1:8080';
   for (const name of ['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY']) {
     assert(env[name], `${name} is missing from .env`);
@@ -110,6 +110,7 @@ async function main() {
   const userIds = [];
   let publicRegistrationCount = 0;
   let registrationRateLimited = false;
+  const publicRegistrationFailures = [];
   const sockets = [];
   let matchId = null;
   let testError = null;
@@ -124,8 +125,11 @@ async function main() {
         });
         publicRegistrationCount += 1;
       } catch (error) {
-        if (!/email rate limit exceeded/i.test(error.message)) throw error;
-        registrationRateLimited = true;
+        const isRateLimit = /email rate limit exceeded/i.test(error.message);
+        const isEmailDeliveryFailure = /error sending confirmation email/i.test(error.message);
+        if (!isRateLimit && !isEmailDeliveryFailure) throw error;
+        registrationRateLimited ||= isRateLimit;
+        publicRegistrationFailures.push(error.message);
         const { data, error: createError } = await admin.auth.admin.createUser({
           email: account.email,
           password,
@@ -215,6 +219,7 @@ async function main() {
       ok: true,
       publicRegistration: publicRegistrationCount,
       registrationRateLimited,
+      publicRegistrationFailures,
       adminProvisionedForRemainingUsers: 2 - publicRegistrationCount,
       login: 2,
       authenticatedProfiles: 2,
