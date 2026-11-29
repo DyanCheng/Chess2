@@ -16,6 +16,7 @@ interface PlayerStore {
   // Actions
   setProfile: (profile: PlayerProfile) => void;
   setStats: (stats: PlayerStats) => void;
+  updateProfileInfo: (updates: { username?: string; avatarUrl?: string }) => void;
   addGold: (amount: number) => void;
   addGems: (amount: number) => void;
   setCurrency: (gold: number, gems: number) => void;
@@ -59,6 +60,18 @@ export const usePlayerStore = create<PlayerStore>()(persist((set) => ({
 
   setProfile: (profile) => set({ profile }),
   setStats: (stats) => set({ stats }),
+
+  updateProfileInfo: (updates) => {
+    set((state) => ({
+      profile: state.profile
+        ? {
+            ...state.profile,
+            ...(updates.username !== undefined ? { username: updates.username.trim() } : {}),
+            ...(updates.avatarUrl !== undefined ? { avatarUrl: updates.avatarUrl } : {}),
+          }
+        : null,
+    }));
+  },
 
   addGold: (amount) => {
     set(state => ({

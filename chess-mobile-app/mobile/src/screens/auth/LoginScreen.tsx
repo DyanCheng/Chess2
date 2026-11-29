@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
   Alert,
@@ -152,11 +154,17 @@ export const LoginScreen: React.FC = () => {
     }
   };
 
+  let navigation: any = null;
+  try {
+    navigation = useNavigation<NativeStackNavigationProp<any>>();
+  } catch {
+    navigation = null;
+  }
+
   const handleForgotPassword = () => {
-    Alert.alert(
-      'Chưa hỗ trợ khôi phục mật khẩu',
-      'Máy chủ hiện chưa có chức năng gửi email đặt lại mật khẩu.',
-    );
+    if (navigation?.navigate) {
+      navigation.navigate('ForgotPassword', { email: email.trim() });
+    }
   };
 
   const title = activeTab === 'login' ? 'VÀO BÀN CỜ' : 'TẠO TÀI KHOẢN';

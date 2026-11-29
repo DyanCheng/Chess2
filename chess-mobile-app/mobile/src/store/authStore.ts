@@ -20,6 +20,7 @@ interface AuthState {
   register: (email: string, password: string, username: string) => Promise<void>;
   logout: () => Promise<void>;
   clearError: () => void;
+  updateUsername: (username: string) => void;
 }
 
 async function saveSession(session: Pick<AuthSessionResponse, 'accessToken' | 'refreshToken'>) {
@@ -126,4 +127,6 @@ export const useAuthStore = create<AuthState>()((set) => ({
   },
 
   clearError: () => set({ error: null }),
+
+  updateUsername: (username: string) => set({ username }),
 }));

@@ -113,6 +113,50 @@ export class GameGateway implements OnGatewayDisconnect {
     };
   }
 
+  @SubscribeMessage('game:draw_offer')
+  async handleDrawOffer(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { gameId: string },
+  ) {
+    const game = this.gameService.getGame(payload.gameId);
+    if (!game) return;
+    client.to(payload.gameId).emit('game:draw_offer', {
+      gameId: payload.gameId,
+      offeredBy: client.data.userId,
+    });
+    return { event: 'game:draw_offer', data: { gameId: payload.gameId, offeredBy: client.data.userId } };
+  }
+
+  @SubscribeMessage('game:draw_respond')
+  async handleDrawRespond(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { gameId: string; accepted: boolean },
+  ) {
+    const game = this.gameService.getGame(payload.gameId);
+    if (!game) return;
+    if (payload.accepted) {
+      const finished = this.gameService.finishGame(payload.gameId, null, 'DRAW_AGREEMENT');
+      await this.gameService.flushGame(payload.gameId);
+      await this.emitPlayerRewards(payload.gameId);
+      const serialized = this.gameService.serializeGame(finished);
+      this.server.to(payload.gameId).emit('game:finished', serialized);
+      this.server.to(payload.gameId).emit('game:updated', serialized);
+      this.server.to(payload.gameId).emit('game:draw_offer_result', {
+        gameId: payload.gameId,
+        respondedBy: client.data.userId,
+        accepted: true,
+      });
+      return { event: 'game:finished', data: serialized };
+    } else {
+      this.server.to(payload.gameId).emit('game:draw_offer_result', {
+        gameId: payload.gameId,
+        respondedBy: client.data.userId,
+        accepted: false,
+      });
+      return { event: 'game:draw_offer_result', data: { gameId: payload.gameId, accepted: false } };
+    }
+  }
+
   @SubscribeMessage('game:sync_state')
   async handleSyncState(
     @ConnectedSocket() client: Socket,

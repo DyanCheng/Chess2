@@ -381,3 +381,23 @@ function getMoveNotation(
 export function calculateHPDamage(capturedPiece: ChessPiece, damageMultiplier: number = 1): number {
   return PIECE_VALUES[capturedPiece.type] * HP_DAMAGE_MULTIPLIER * damageMultiplier;
 }
+
+/**
+ * Calculate total piece material value for each player
+ */
+export function calculateBoardMaterial(board: BoardState): { white: number; black: number } {
+  let white = 0;
+  let black = 0;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const piece = board[r][c];
+      if (piece) {
+        const val = PIECE_VALUES[piece.type] || 0;
+        if (piece.color === 'white') white += val;
+        else black += val;
+      }
+    }
+  }
+  return { white, black };
+}
+

@@ -147,6 +147,13 @@ export const BORDER_RADIUS = {
   full: 9999,
 } as const;
 
+export const FONTS = {
+  regular: 'MinecraftUniform-Regular',
+  bold: 'MinecraftUniform-Bold',
+  pixel: 'Minecraft-Regular',
+  pixelBold: 'Minecraft-Bold',
+} as const;
+
 export const FONT_SIZES = {
   xs: 10,
   sm: 12,

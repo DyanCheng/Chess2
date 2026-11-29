@@ -672,18 +672,27 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     });
   },
 
-  selectCard: (card) => set({ selectedCard: card }),
+  selectCard: (card) => set({
+    selectedCard: card,
+    ...(card === null ? { targetingCard: null, targetingStep: null, targetingFrom: null, validMoves: [] } : {}),
+  }),
 
   useCard: (card) => {
-    const { activeEffects, currentTurn, playerColor, status } = get();
+    const { activeEffects, currentTurn, playerColor, status, targetingCard } = get();
+    if (status !== 'playing') return;
+    if (currentTurn !== playerColor) return;
+
+    // Tapping active targeting card cancels targeting
+    if (targetingCard?.card.id === card.card.id) {
+      set({ targetingCard: null, targetingStep: null, targetingFrom: null, validMoves: [] });
+      return;
+    }
+
     if (
-      status !== 'playing' ||
-      get().targetingCard ||
       get().cardUsedThisTurn ||
       card.usesRemaining <= 0
     ) return;
     if (!card.isUsable) return;
-    if (currentTurn !== playerColor) return;
 
     const targeted = new Set([
       'pawn_step', 'freeze', 'trump', 'high_risk', 'arsenal', 'portal',

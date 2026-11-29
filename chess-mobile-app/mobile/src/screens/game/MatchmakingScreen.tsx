@@ -3,7 +3,7 @@
 // ============================================================
 
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, Animated } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, Animated, TouchableOpacity } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, SPACING, FONT_SIZES, FONT_WEIGHTS, BORDER_RADIUS } from '../../constants/theme';
@@ -67,6 +67,19 @@ export const MatchmakingScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          style={styles.exitButton}
+          onPress={() => {
+            cancelSearch();
+            navigation.goBack();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Thoát tìm trận"
+        >
+          <Text style={styles.exitButtonText}>✕ Thoát</Text>
+        </TouchableOpacity>
+      </View>
       <View style={styles.container}>
         
         <View style={styles.content}>
@@ -117,6 +130,24 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.bgDark,
+  },
+  topBar: {
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
+    flexDirection: 'row',
+  },
+  exitButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  exitButtonText: {
+    color: COLORS.accentLight,
+    fontSize: 14,
+    fontWeight: 'bold',
   },
   container: {
     flex: 1,

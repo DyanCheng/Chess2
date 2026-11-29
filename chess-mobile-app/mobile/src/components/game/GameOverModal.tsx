@@ -84,6 +84,8 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
     return COLORS.danger;
   };
 
+  if (!visible) return null;
+
   return (
     <Modal visible={visible} transparent animationType="none" statusBarTranslucent>
       <Animated.View style={[styles.overlay, { opacity: opacityAnim }]}>

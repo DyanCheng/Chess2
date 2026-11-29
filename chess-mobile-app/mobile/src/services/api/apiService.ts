@@ -307,6 +307,28 @@ class ApiService {
   async getAllCards() {
     return this.request('GET', '/cards/all');
   }
+
+  async checkSepayStatus(orderCode: string) {
+    return this.request<{ isPaid: boolean; order?: any }>('GET', `/api/sepay/status/${encodeURIComponent(orderCode)}`);
+  }
+
+  async verifySepayTransaction(data: { orderCode: string; expectedAmount: number; apiKey?: string }) {
+    return this.request<{ isPaid: boolean; transaction?: any; creditedGems?: number; message?: string }>(
+      'POST',
+      '/api/sepay/verify-transaction',
+      data
+    );
+  }
+
+  async sendPaymentNotification(data: {
+    orderCode: string;
+    amount: number;
+    gems: number;
+    username?: string;
+    paymentMethod?: string;
+  }) {
+    return this.request<{ success: boolean; message: string }>('POST', '/api/sepay/notify', data);
+  }
 }
 
 export const apiService = new ApiService();

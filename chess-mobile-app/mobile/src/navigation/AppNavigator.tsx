@@ -25,6 +25,8 @@ import { BOT_LEVELS } from '../constants/game';
 import { COLORS as ARCANE_COLORS, LIGHT_COLORS } from '../constants/arcane-colors';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
+import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
+import { PaymentScreen } from '../screens/payment/PaymentScreen';
 import { useAuthStore } from '../store/authStore';
 import { useArcaneThemeStore } from '../store/arcaneThemeStore';
 
@@ -211,11 +213,13 @@ export const AppNavigator = () => {
               </>
             )}
             <Stack.Screen name="GamePvE" component={GameScreen} />
+            <Stack.Screen name="Payment" component={PaymentScreen} />
           </>
         ) : (
           <>
             <Stack.Screen name="Login" component={LoginScreen} />
             <Stack.Screen name="Register" component={RegisterScreen} />
+            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
           </>
         )}
       </Stack.Navigator>

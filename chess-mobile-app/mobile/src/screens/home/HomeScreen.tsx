@@ -24,6 +24,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useDailyMissionStore } from '../../store/dailyMissionStore';
 import { useHistoryStore, LocalHistoryEntry } from '../../store/historyStore';
 import { usePlayerStore } from '../../store/playerStore';
+import { CurrencyDisplay } from '../../components/common/CurrencyDisplay';
 
 const LOGO = require('../../assets/images/arcane-chess-logo.png');
 const CHAMPION_AVATAR = require('../../assets/images/champion_avatar.jpg');
@@ -249,14 +250,16 @@ export const HomeScreen: React.FC = () => {
       result: entry.result,
       detail: 'Ván cục bộ',
     }));
-    const online: RecentMatch[] = onlineMatches.map(match => {
-      const opponent = match.match_players.find(player => player.user_id !== userId);
-      const result = !match.winner_id
-        ? (match.status === 'DRAW' ? 'draw' : 'playing')
+    const online: RecentMatch[] = (onlineMatches || []).map(match => {
+      const opponent = Array.isArray(match?.match_players)
+        ? match.match_players.find(player => player?.user_id !== userId)
+        : null;
+      const result = !match?.winner_id
+        ? (match?.status === 'DRAW' ? 'draw' : 'playing')
         : match.winner_id === userId ? 'win' : 'loss';
       return {
-        id: match.id,
-        date: match.created_at,
+        id: match?.id || Math.random().toString(),
+        date: match?.created_at || new Date().toISOString(),
         opponent: opponent ? 'Đối thủ PvP' : 'Ván PvP',
         result,
         detail: 'PvP online',
@@ -270,7 +273,7 @@ export const HomeScreen: React.FC = () => {
   }, [historyEntries, onlineMatches, userId]);
 
   const currentServerEntry = leaderboard?.find(
-    entry => entry.player.id === userId || entry.player.username === (username || profile?.username),
+    entry => entry?.player?.id === userId || entry?.player?.username === (username || profile?.username),
   );
 
   const handlePvPPress = () => {
@@ -357,6 +360,10 @@ export const HomeScreen: React.FC = () => {
           </View>
         </View>
 
+        <View style={styles.currencyRow}>
+          <CurrencyDisplay gold={profile.gold} gems={profile.gems} isDark={isDark} />
+        </View>
+
         <TouchableOpacity
           accessibilityRole="button"
           style={styles.accountCard}
@@ -381,26 +388,26 @@ export const HomeScreen: React.FC = () => {
             </View>
             <View style={styles.eloCard}>
               <Text style={styles.eloLabel}>ARCANE ELO</Text>
-              <Text style={styles.eloValue}>{profile.rating.toLocaleString('vi-VN')}</Text>
+              <Text style={styles.eloValue}>{(profile?.rating ?? 1000).toLocaleString('vi-VN')}</Text>
               <Text style={styles.eloCaption}>Điểm cá nhân</Text>
             </View>
           </View>
           <View style={styles.accountStats}>
             <View style={styles.accountStat}>
               <Text style={styles.statLabel}>TỈ LỆ THẮNG</Text>
-              <Text style={styles.statValue}>{stats.winRate.toFixed(1)}%</Text>
+              <Text style={styles.statValue}>{(stats?.winRate ?? 0).toFixed(1)}%</Text>
             </View>
             <View style={styles.accountStat}>
               <Text style={styles.statLabel}>TỔNG TRẬN</Text>
-              <Text style={styles.statValue}>{stats.totalGames}</Text>
+              <Text style={styles.statValue}>{stats?.totalGames ?? 0}</Text>
             </View>
             <View style={styles.accountStat}>
               <Text style={styles.statLabel}>THẮNG / THUA</Text>
-              <Text style={styles.statValue}>{profile.wins}/{profile.losses}</Text>
+              <Text style={styles.statValue}>{profile?.wins ?? 0}/{profile?.losses ?? 0}</Text>
             </View>
             <View style={styles.accountStat}>
               <Text style={styles.statLabel}>CHUỖI THẮNG</Text>
-              <Text style={styles.streakValue}>♨ {stats.currentWinStreak}</Text>
+              <Text style={styles.streakValue}>♨ {stats?.currentWinStreak ?? 0}</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -445,6 +452,10 @@ export const HomeScreen: React.FC = () => {
               );
             })}
           </View>
+        </View>
+
+        <View style={styles.currencyRow}>
+          <CurrencyDisplay gold={profile.gold} gems={profile.gems} isDark={isDark} />
         </View>
 
         <TouchableOpacity
@@ -731,6 +742,11 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   },
   themeButtonText: { color: colors.primary, fontSize: 17, fontWeight: '700' },
   headerAvatar: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: colors.primary },
+  currencyRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginBottom: 4,
+  },
   accountCard: {
     padding: 9,
     borderRadius: 14,

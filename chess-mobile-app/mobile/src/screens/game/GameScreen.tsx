@@ -2,8 +2,8 @@
 // GameScreen - Main gameplay screen (PvP / PvE)
 // ============================================================
 
-import React, { useEffect } from 'react';
-import { View, StyleSheet, SafeAreaView, Alert, Text, Pressable } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, StyleSheet, SafeAreaView, Text, Pressable, Modal } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, SPACING } from '../../constants/theme';
@@ -17,7 +17,18 @@ import { PlayerInfoBar } from '../../components/game/PlayerInfoBar';
 import { CardHand } from '../../components/cards/CardHand';
 import { GameOverModal } from '../../components/game/GameOverModal';
 import { GradientButton } from '../../components/common/GradientButton';
-import { fromAlgebraic } from '../../utils/chessUtils';
+import { fromAlgebraic, calculateBoardMaterial } from '../../utils/chessUtils';
+
+interface InGameDialog {
+  title: string;
+  message: string;
+  icon: string;
+  confirmText: string;
+  confirmStyle?: 'danger' | 'primary' | 'success';
+  cancelText?: string;
+  onConfirm: () => void;
+  onCancel?: () => void;
+}
 
 type GameScreenRouteProp = RouteProp<RootStackParamList, 'GamePvE'>;
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -27,6 +38,7 @@ export const GameScreen: React.FC = () => {
   const route = useRoute<GameScreenRouteProp>();
   const { profile } = usePlayerStore();
   const [boardFlipped, setBoardFlipped] = React.useState(false);
+  const [dialog, setDialog] = useState<InGameDialog | null>(null);
   
   const {
     gameId, mode, status, board, currentTurn, playerColor,
@@ -36,9 +48,14 @@ export const GameScreen: React.FC = () => {
     agreeDraw, resignGame, resetGame, isPlayerTurn, moveCount
   } = useGame();
 
-  // Initialize game on mount
+  const botInfo = mode === 'pve' ? BOT_LEVELS.find(b => b.id === route.params?.botId) : null;
+  const opponentName = mode === 'pve' ? botInfo?.name || 'Bot' : 'Đối thủ';
+  const opponentRating = mode === 'pve' ? botInfo?.rating || 1000 : 1200;
+  const opponentLevel = mode === 'pve' ? botInfo?.level || 1 : 10;
+
+  // Initialize game on mount or when previous match ended
   useEffect(() => {
-    if (!gameId) {
+    if (!gameId || status !== 'playing') {
       if (route.name === 'GamePvE') {
         const botId = route.params?.botId || BOT_LEVELS[0].id;
         const bot = BOT_LEVELS.find(b => b.id === botId);
@@ -49,32 +66,94 @@ export const GameScreen: React.FC = () => {
         startPvPGame();
       }
     }
-    
-    return () => {
-      // Don't auto-reset on unmount to allow returning to active game
-    };
   }, []);
 
   const handleResign = () => {
-    Alert.alert(
-      'Đầu hàng',
-      'Bạn có chắc chắn muốn đầu hàng ván này?',
-      [
-        { text: 'Hủy', style: 'cancel' },
-        { text: 'Đồng ý', style: 'destructive', onPress: resignGame }
-      ]
-    );
+    if (status !== 'playing') {
+      const botId = route.params?.botId || BOT_LEVELS[0].id;
+      const bot = BOT_LEVELS.find(b => b.id === botId);
+      if (bot) startBotGame(bot);
+      return;
+    }
+    setDialog({
+      title: 'Xác nhận đầu hàng',
+      message: 'Bạn có chắc chắn muốn đầu hàng không? Bạn sẽ bị tính là THUA ván này.',
+      icon: '🏳️',
+      confirmText: 'Đầu hàng',
+      confirmStyle: 'danger',
+      cancelText: 'Tiếp tục chơi',
+      onConfirm: () => {
+        setDialog(null);
+        resignGame();
+      },
+      onCancel: () => setDialog(null),
+    });
   };
 
   const handleAgreeDraw = () => {
-    Alert.alert(
-      'Kết thúc hòa',
-      'Bạn có muốn kết thúc ván này với kết quả hòa không?',
-      [
-        { text: 'Tiếp tục chơi', style: 'cancel' },
-        { text: 'Đồng ý hòa', onPress: agreeDraw },
-      ],
-    );
+    if (status !== 'playing') {
+      const botId = route.params?.botId || BOT_LEVELS[0].id;
+      const bot = BOT_LEVELS.find(b => b.id === botId);
+      if (bot) startBotGame(bot);
+      return;
+    }
+    setDialog({
+      title: 'Đề nghị hòa',
+      message: `Bạn có muốn gửi lời đề nghị hòa đến đối thủ (${opponentName}) không?`,
+      icon: '🤝',
+      confirmText: 'Gửi đề nghị hòa',
+      confirmStyle: 'primary',
+      cancelText: 'Tiếp tục chơi',
+      onConfirm: () => {
+        if (mode === 'pve') {
+          const botColor = playerColor === 'white' ? 'black' : 'white';
+          const material = calculateBoardMaterial(board);
+          const playerMat = playerColor === 'white' ? material.white : material.black;
+          const botMat = botColor === 'white' ? material.white : material.black;
+          const playerHpVal = playerColor === 'white' ? whiteHP.current : blackHP.current;
+          const botHpVal = botColor === 'white' ? whiteHP.current : blackHP.current;
+
+          // Advantage score for bot: piece points difference + HP factor
+          const advantage = (botMat - playerMat) + (botHpVal - playerHpVal) / 5;
+
+          if (moveCount < 6) {
+            setDialog({
+              title: 'Đối thủ từ chối hòa',
+              message: `🤖 ${opponentName}: "Trận đấu mới chỉ bắt đầu, ta chưa phân thắng bại. Hãy tiếp tục chiến đấu!"`,
+              icon: '⚔️',
+              confirmText: 'Đánh tiếp',
+              confirmStyle: 'primary',
+              onConfirm: () => setDialog(null),
+            });
+          } else if (advantage >= 3) {
+            setDialog({
+              title: 'Đối thủ từ chối hòa',
+              message: `🤖 ${opponentName}: "Ta đang nắm giữ ưu thế trên bàn cờ nên không thể chấp nhận hòa! Đánh tiếp đi!"`,
+              icon: '🛡️',
+              confirmText: 'Đánh tiếp',
+              confirmStyle: 'primary',
+              onConfirm: () => setDialog(null),
+            });
+          } else {
+            setDialog({
+              title: 'Đối thủ đồng ý hòa',
+              message: `🤖 ${opponentName}: "Một trận đấu giằng co cân tài cân sức! Ta chấp nhận kết thúc với kết quả hòa."`,
+              icon: '🤝',
+              confirmText: 'Xác nhận hòa',
+              confirmStyle: 'success',
+              onConfirm: () => {
+                setDialog(null);
+                agreeDraw();
+              },
+            });
+          }
+        } else {
+          setDialog(null);
+          agreeDraw();
+        }
+      },
+      onCancel: () => setDialog(null),
+    });
   };
 
   const handlePlayAgain = () => {
@@ -94,21 +173,20 @@ export const GameScreen: React.FC = () => {
   };
 
   const handleExitMatch = () => {
-    Alert.alert(
-      'Thoát trận',
-      'Ván đấu sẽ bị hủy, không được ghi vào lịch sử và không nhận thưởng. Bạn có muốn thoát?',
-      [
-        { text: 'Ở lại', style: 'cancel' },
-        {
-          text: 'Thoát trận',
-          style: 'destructive',
-          onPress: () => {
-            resetGame();
-            navigation.navigate('MainTabs', { screen: 'Home' });
-          },
-        },
-      ],
-    );
+    setDialog({
+      title: 'Thoát trận',
+      message: 'Ván đấu sẽ bị hủy, không được ghi vào lịch sử và không nhận thưởng. Bạn có muốn thoát?',
+      icon: '🚪',
+      confirmText: 'Thoát trận',
+      confirmStyle: 'danger',
+      cancelText: 'Ở lại',
+      onConfirm: () => {
+        setDialog(null);
+        resetGame();
+        navigation.navigate('MainTabs', { screen: 'Home' });
+      },
+      onCancel: () => setDialog(null),
+    });
   };
 
   const openSettings = () => navigation.navigate('MainTabs', { screen: 'Settings' });
@@ -117,12 +195,6 @@ export const GameScreen: React.FC = () => {
   if (!profile || status === 'waiting') {
     return <View style={styles.safeArea} />; // Loading state
   }
-
-  // Determine opponent info based on mode
-  const botInfo = mode === 'pve' ? BOT_LEVELS.find(b => b.id === route.params?.botId) : null;
-  const opponentName = mode === 'pve' ? botInfo?.name || 'Bot' : 'Opponent';
-  const opponentRating = mode === 'pve' ? botInfo?.rating || 1000 : 1200;
-  const opponentLevel = mode === 'pve' ? botInfo?.level || 1 : 10;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -134,9 +206,9 @@ export const GameScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityLabel="Thoát trận"
             onPress={handleExitMatch}
-            style={styles.headerButton}
+            style={styles.exitButton}
           >
-            <Text style={styles.headerButtonText}>×</Text>
+            <Text style={styles.exitButtonText}>✕ Thoát</Text>
           </Pressable>
           <View style={styles.headerTitle}>
             <Text style={styles.screenTitle} numberOfLines={1}>Đấu trường Ma Pháp</Text>
@@ -239,18 +311,16 @@ export const GameScreen: React.FC = () => {
         <View style={styles.actionBar}>
           <Pressable
             accessibilityRole="button"
-            disabled={status !== 'playing'}
             onPress={handleAgreeDraw}
-            style={[styles.actionButton, styles.drawButton, status !== 'playing' && styles.disabledButton]}
+            style={[styles.actionButton, styles.drawButton]}
           >
             <Text style={styles.drawIcon}>♧</Text>
             <Text style={styles.actionText}>Hòa</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            disabled={status !== 'playing'}
             onPress={handleResign}
-            style={[styles.actionButton, styles.resignButton, status !== 'playing' && styles.disabledButton]}
+            style={[styles.actionButton, styles.resignButton]}
           >
             <Text style={styles.resignIcon}>⚑</Text>
             <Text style={styles.actionText}>Đầu hàng</Text>
@@ -278,6 +348,41 @@ export const GameScreen: React.FC = () => {
         onPlayAgain={handlePlayAgain}
         onGoHome={handleGoHome}
       />
+
+      {/* Custom Confirmation / Bot Response Dialog */}
+      {!!dialog && (
+        <View style={styles.dialogOverlay}>
+          <View style={styles.dialogContainer}>
+            <Text style={styles.dialogIcon}>{dialog.icon}</Text>
+            <Text style={styles.dialogTitle}>{dialog.title}</Text>
+            <Text style={styles.dialogMessage}>{dialog.message}</Text>
+
+            <View style={styles.dialogActions}>
+              {dialog.cancelText && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={[styles.dialogBtn, styles.dialogCancelBtn]}
+                  onPress={dialog.onCancel}
+                >
+                  <Text style={styles.dialogCancelText}>{dialog.cancelText}</Text>
+                </Pressable>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                style={[
+                  styles.dialogBtn,
+                  dialog.confirmStyle === 'danger' && styles.dialogDangerBtn,
+                  dialog.confirmStyle === 'success' && styles.dialogSuccessBtn,
+                  (!dialog.confirmStyle || dialog.confirmStyle === 'primary') && styles.dialogPrimaryBtn,
+                ]}
+                onPress={dialog.onConfirm}
+              >
+                <Text style={styles.dialogConfirmText}>{dialog.confirmText}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 };
@@ -301,6 +406,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
+  },
+  exitButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  exitButtonText: {
+    color: '#FF8B92',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
   headerButton: {
     width: 40,
@@ -462,5 +580,90 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0, 0, 0, 0.5)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 3,
+  },
+  dialogOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(5, 3, 10, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.lg,
+    zIndex: 99999,
+  },
+  dialogContainer: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: '#1E1528',
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: '#C8AA6E',
+    padding: SPACING.lg,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.5,
+    shadowRadius: 10,
+    elevation: 12,
+  },
+  dialogIcon: {
+    fontSize: 40,
+    marginBottom: SPACING.sm,
+  },
+  dialogTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#F0E6D2',
+    textAlign: 'center',
+    marginBottom: SPACING.sm,
+    letterSpacing: 0.5,
+  },
+  dialogMessage: {
+    fontSize: 14,
+    color: '#D8D0E0',
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: SPACING.lg,
+  },
+  dialogActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    width: '100%',
+  },
+  dialogBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: SPACING.md,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dialogCancelBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: '#5A4A78',
+  },
+  dialogCancelText: {
+    color: '#C0B5D0',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  dialogPrimaryBtn: {
+    backgroundColor: '#5B3A8C',
+    borderWidth: 1,
+    borderColor: '#8F5ED6',
+  },
+  dialogDangerBtn: {
+    backgroundColor: '#9E2A2B',
+    borderWidth: 1,
+    borderColor: '#E63946',
+  },
+  dialogSuccessBtn: {
+    backgroundColor: '#1B6A3B',
+    borderWidth: 1,
+    borderColor: '#2ECC71',
+  },
+  dialogConfirmText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: 'bold',
   },
 });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, StatusBar } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { COLORS, LIGHT_COLORS } from '../../constants/arcane-colors';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, BORDER_RADIUS, SHADOW } from '../../constants/arcane-theme';
 import { useArcaneThemeStore } from '../../store/arcaneThemeStore';
@@ -49,9 +50,26 @@ const PLAYERS: { rank: number; name: string; title: string; elo: number; trend: 
 // ============================================================
 const Header = () => {
   const { styles, isDark, toggle } = useTheme();
+  let navigation: any = null;
+  try {
+    navigation = useNavigation<any>();
+  } catch {
+    // Graceful fallback when rendered outside NavigationContainer in tests
+  }
   return (
     <View style={styles.header}>
       <View style={styles.row}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => {
+            if (navigation?.canGoBack?.()) navigation.goBack();
+            else navigation?.navigate?.('Home');
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+        >
+          <Text style={styles.backBtnText}>←</Text>
+        </TouchableOpacity>
         <View style={styles.logoBox}><Text style={styles.logoIcon}>♚</Text></View>
         <Text style={styles.logoText}>ARCANE CHESS</Text>
       </View>
@@ -313,6 +331,11 @@ const makeStyles = (COLORS: Palette) => StyleSheet.create({
     paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md, paddingTop: SPACING.xxl + 20,
     backgroundColor: COLORS.backgroundDark, borderBottomWidth: 1, borderBottomColor: COLORS.border,
   },
+  backBtn: {
+    width: 34, height: 34, borderRadius: BORDER_RADIUS.sm, backgroundColor: COLORS.backgroundCard,
+    borderWidth: 1, borderColor: COLORS.border, justifyContent: 'center', alignItems: 'center', marginRight: SPACING.sm,
+  },
+  backBtnText: { fontSize: 16, color: COLORS.primary, fontWeight: FONT_WEIGHT.bold },
   logoBox: {
     width: 34, height: 34, borderRadius: BORDER_RADIUS.sm, backgroundColor: COLORS.backgroundCard,
     borderWidth: 1, borderColor: COLORS.primary, justifyContent: 'center', alignItems: 'center', marginRight: SPACING.sm,

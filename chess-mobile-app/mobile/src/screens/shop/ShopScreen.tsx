@@ -3,7 +3,8 @@
 // ============================================================
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, View, Text, StyleSheet, ScrollView, SafeAreaView, ActivityIndicator } from 'react-native';
+import { Alert, View, Text, StyleSheet, ScrollView, SafeAreaView, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { SPACING, FONT_SIZES, FONT_WEIGHTS } from '../../constants/theme';
 import { COLORS as DARK_COLORS, LIGHT_COLORS } from '../../constants/arcane-colors';
 import { ShopItem, useShopStore } from '../../store/shopStore';
@@ -20,8 +21,15 @@ import {
   purchaseIapProduct,
 } from '../../services/iap/revenueCat';
 import { useArcaneThemeStore } from '../../store/arcaneThemeStore';
+import { TOP_UP_PACKAGES } from '../../constants/topup';
 
 export const ShopScreen: React.FC = () => {
+  let navigation: any = null;
+  try {
+    navigation = useNavigation<any>();
+  } catch {
+    // Graceful fallback when rendered outside NavigationContainer in tests
+  }
   const isDark = useArcaneThemeStore(state => state.isDark);
   const colors = isDark ? DARK_COLORS : LIGHT_COLORS;
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -200,7 +208,20 @@ export const ShopScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Cửa Hàng</Text>
+        <View style={styles.headerLeft}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => {
+              if (navigation.canGoBack()) navigation.goBack();
+              else navigation.navigate('Home');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại"
+          >
+            <Text style={styles.backButtonText}>← Quay lại</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Cửa Hàng</Text>
+        </View>
         <CurrencyDisplay gold={profile.gold} gems={profile.gems} compact isDark={isDark} />
       </View>
 
@@ -264,6 +285,48 @@ export const ShopScreen: React.FC = () => {
           </View>
         )}
 
+        {(selectedCategory === 'all' || selectedCategory === 'currency') && (
+          <View style={styles.section}>
+            <View style={styles.topUpSectionHeader}>
+              <Text style={styles.sectionTitle}>💎 Nạp Kim Cương Trực Tiếp</Text>
+              <Text style={[styles.topUpSubtitle, { color: colors.textSecondary }]}>
+                Thanh toán qua VietQR, MoMo, ZaloPay & Thẻ ngân hàng
+              </Text>
+            </View>
+            <View style={styles.topUpGrid}>
+              {TOP_UP_PACKAGES.map(pkg => (
+                <TouchableOpacity
+                  key={pkg.id}
+                  style={[
+                    styles.topUpCard,
+                    { backgroundColor: colors.backgroundCard, borderColor: pkg.isPopular ? colors.primary : colors.border },
+                  ]}
+                  onPress={() => (navigation as any).navigate('Payment', {
+                    packageId: pkg.id,
+                    packageName: pkg.name,
+                    gems: pkg.gems,
+                    bonusGems: pkg.bonusGems,
+                    price: pkg.price,
+                  })}
+                  activeOpacity={0.8}
+                >
+                  {pkg.badge && (
+                    <View style={[styles.topUpBadge, { backgroundColor: pkg.isPopular ? '#EF4444' : '#8B5CF6' }]}>
+                      <Text style={styles.topUpBadgeText}>{pkg.badge}</Text>
+                    </View>
+                  )}
+                  <Text style={styles.topUpIcon}>{pkg.icon}</Text>
+                  <Text style={[styles.topUpName, { color: colors.textPrimary }]} numberOfLines={1}>{pkg.name}</Text>
+                  <Text style={styles.topUpGems}>+{pkg.gems + pkg.bonusGems} 💎</Text>
+                  <View style={[styles.topUpPriceBtn, { backgroundColor: colors.primary }]}>
+                    <Text style={styles.topUpPriceText}>{pkg.priceFormatted}</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Tất Cả Vật Phẩm</Text>
           {!!shopMessage && <Text style={styles.iapMessage}>{shopMessage}</Text>}
@@ -296,15 +359,33 @@ const makeStyles = (COLORS: typeof DARK_COLORS) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm + 2,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
     backgroundColor: COLORS.backgroundCard,
   },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  backButtonText: {
+    color: COLORS.primary,
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
   headerTitle: {
     color: COLORS.textPrimary,
-    fontSize: FONT_SIZES.xl,
+    fontSize: FONT_SIZES.lg,
     fontWeight: FONT_WEIGHTS.extrabold,
   },
   categoryScroll: {
@@ -360,5 +441,68 @@ const makeStyles = (COLORS: typeof DARK_COLORS) => StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
+  },
+  topUpSectionHeader: {
+    marginBottom: SPACING.md,
+  },
+  topUpSubtitle: {
+    fontSize: FONT_SIZES.xs,
+    marginTop: 2,
+  },
+  topUpGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+    justifyContent: 'space-between',
+  },
+  topUpCard: {
+    width: '48%',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    padding: SPACING.md,
+    alignItems: 'center',
+    marginBottom: SPACING.xs,
+    position: 'relative',
+  },
+  topUpBadge: {
+    position: 'absolute',
+    top: -8,
+    right: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    zIndex: 2,
+  },
+  topUpBadgeText: {
+    color: '#FFF',
+    fontSize: 9,
+    fontWeight: 'bold',
+  },
+  topUpIcon: {
+    fontSize: 28,
+    marginBottom: 4,
+  },
+  topUpName: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: FONT_WEIGHTS.bold,
+    textAlign: 'center',
+    marginBottom: 2,
+  },
+  topUpGems: {
+    fontSize: FONT_SIZES.md,
+    fontWeight: FONT_WEIGHTS.extrabold,
+    color: '#A855F7',
+    marginBottom: SPACING.xs,
+  },
+  topUpPriceBtn: {
+    width: '100%',
+    paddingVertical: 6,
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  topUpPriceText: {
+    color: '#FFF',
+    fontSize: FONT_SIZES.xs,
+    fontWeight: 'bold',
   },
 });

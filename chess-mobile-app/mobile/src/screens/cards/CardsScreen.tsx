@@ -4,12 +4,19 @@
 
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { COLORS, SPACING, FONT_SIZES, FONT_WEIGHTS, BORDER_RADIUS } from '../../constants/theme';
 import { useCardStore } from '../../store/cardStore';
 import { CardDetail } from '../../components/cards/CardDetail';
 import { RARITY_CONFIG } from '../../constants/cards';
 
 export const CardsScreen: React.FC = () => {
+  let navigation: any = null;
+  try {
+    navigation = useNavigation<any>();
+  } catch {
+    // Graceful fallback when rendered outside NavigationContainer in tests
+  }
   const { ownedCards, allCards } = useCardStore();
   const [selectedCard, setSelectedCard] = useState<any>(null);
 
@@ -32,7 +39,21 @@ export const CardsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Bộ Sưu Tập Thẻ Bài</Text>
+        <View style={styles.headerTopRow}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => {
+              if (navigation.canGoBack()) navigation.goBack();
+              else navigation.navigate('Home');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại"
+          >
+            <Text style={styles.backButtonText}>← Quay lại</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Bộ Sưu Tập Thẻ Bài</Text>
+          <View style={{ width: 75 }} />
+        </View>
         <Text style={styles.headerSubtitle}>
           Sở hữu: {ownedCards.length}/{allCards.length}
         </Text>
@@ -127,20 +148,41 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bgDark,
   },
   header: {
-    padding: SPACING.lg,
+    padding: SPACING.md,
     backgroundColor: COLORS.bgCard,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.surfaceBorder,
   },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  backButtonText: {
+    color: COLORS.accentLight,
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
   headerTitle: {
     color: COLORS.textPrimary,
-    fontSize: FONT_SIZES.xl,
+    fontSize: FONT_SIZES.lg,
     fontWeight: FONT_WEIGHTS.extrabold,
+    textAlign: 'center',
   },
   headerSubtitle: {
     color: COLORS.textSecondary,
     fontSize: FONT_SIZES.sm,
-    marginTop: 4,
+    marginTop: 2,
+    textAlign: 'center',
   },
   content: {
     flex: 1,

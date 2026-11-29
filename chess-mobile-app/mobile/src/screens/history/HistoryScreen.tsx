@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { COLORS } from '../../constants/theme';
 import { useHistoryStore } from '../../store/historyStore';
 import { formatDate } from '../../utils/formatCurrency';
@@ -8,6 +9,12 @@ import { useAuthStore } from '../../store/authStore';
 import { GradientButton } from '../../components/common/GradientButton';
 
 export const HistoryScreen = () => {
+  let navigation: any = null;
+  try {
+    navigation = useNavigation<any>();
+  } catch {
+    // Graceful fallback when rendered outside NavigationContainer in tests
+  }
   const entries = useHistoryStore(state => state.entries);
   const { isAuthenticated, userId } = useAuthStore();
   const [onlineGames, setOnlineGames] = useState<Array<{
@@ -27,7 +34,21 @@ export const HistoryScreen = () => {
   };
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Lịch Sử Trận Đấu</Text>
+      <View style={styles.headerRow}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => {
+            if (navigation.canGoBack()) navigation.goBack();
+            else navigation.navigate('Home');
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+        >
+          <Text style={styles.backButtonText}>← Quay lại</Text>
+        </TouchableOpacity>
+        <Text style={styles.title}>Lịch Sử Trận Đấu</Text>
+        <View style={{ width: 75 }} />
+      </View>
       {isAuthenticated && <GradientButton title="Tải lịch sử online" onPress={() => { void loadOnline(); }} size="small" />}
       {!!onlineStatus && <Text style={styles.date}>{onlineStatus}</Text>}
       {onlineGames.map(game => (
@@ -68,13 +89,32 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.bgDark,
     padding: 20,
-    paddingTop: 50,
+    paddingTop: 40,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  backButtonText: {
+    color: COLORS.accentLight,
+    fontSize: 14,
+    fontWeight: 'bold',
   },
   title: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: 'bold',
     color: 'white',
-    marginBottom: 20,
+    textAlign: 'center',
   },
   historyItem: {
     backgroundColor: COLORS.bgCard,

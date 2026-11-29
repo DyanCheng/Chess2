@@ -69,15 +69,37 @@ export const CardHand: React.FC<CardHandProps> = ({
           </Text>
           <Text style={styles.statusText}>
             {targetingCardId === selectedCard.card.id
-              ? 'Chọn quân hoặc ô trên bàn cờ'
+              ? '🎯 Đang chọn mục tiêu. Bấm ô trên bàn cờ hoặc bấm nút dưới để hủy'
               : !selectedCard.isUsable
                 ? 'Chưa đủ điều kiện để sử dụng'
               : !isPlayerTurn
                 ? 'Chưa tới lượt của bạn'
                 : selectedCard.usesRemaining > 0
-                  ? 'Nhấn lần nữa để kích hoạt'
+                  ? 'Bấm Kích hoạt hoặc bấm thẻ lần nữa'
                   : 'Đã sử dụng'}
           </Text>
+          {selectedCard.usesRemaining > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              disabled={(!selectedCard.isUsable && targetingCardId !== selectedCard.card.id) || !isPlayerTurn}
+              style={[
+                styles.detailUseBtn,
+                { backgroundColor: RARITY_CONFIG[selectedCard.card.rarity].color },
+                (!selectedCard.isUsable && targetingCardId !== selectedCard.card.id || !isPlayerTurn) && styles.detailUseBtnDisabled,
+              ]}
+              onPress={() => onUseCard(selectedCard)}
+            >
+              <Text style={styles.detailUseBtnText}>
+                {targetingCardId === selectedCard.card.id
+                  ? '✕ HỦY CHỌN MỤC TIÊU'
+                  : !selectedCard.isUsable
+                    ? 'Chưa thể sử dụng'
+                    : !isPlayerTurn
+                      ? 'Chờ lượt của bạn'
+                      : '⚡ KÍCH HOẠT KỸ NĂNG'}
+              </Text>
+            </Pressable>
+          )}
         </View>
       )}
     </View>
@@ -117,13 +139,19 @@ const GameCard: React.FC<GameCardProps> = ({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${card.name}. ${card.description}. ${isUsable ? 'Có thể sử dụng' : 'Đang bị vô hiệu hóa'}`}
-        onPress={isSelected ? onUse : onSelect}
-        disabled={!isUsable && !isSelected}
+        onPress={() => {
+          if (isSelected) {
+            if (isUsable || targeting) onUse();
+            else onSelect();
+          } else {
+            onSelect();
+          }
+        }}
         style={[
           styles.card,
           {
             borderColor: isSelected ? rarityConfig.color : rarityConfig.borderColor,
-            opacity: isUsable || isSelected ? 1 : 0.45,
+            opacity: isUsable || isSelected ? 1 : 0.55,
           },
           targeting && styles.targetingCard,
         ]}
@@ -288,5 +316,22 @@ const styles = StyleSheet.create({
   },
   targetingCard: {
     borderWidth: 2.5,
+  },
+  detailUseBtn: {
+    marginTop: 4,
+    paddingVertical: 6,
+    paddingHorizontal: SPACING.md,
+    borderRadius: BORDER_RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailUseBtnDisabled: {
+    opacity: 0.45,
+  },
+  detailUseBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: 'bold',
+    letterSpacing: 0.5,
   },
 });

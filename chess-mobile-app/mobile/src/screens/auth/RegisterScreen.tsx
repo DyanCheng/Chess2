@@ -42,6 +42,19 @@ export const RegisterScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => {
+            if (navigation.canGoBack()) navigation.goBack();
+            else navigation.navigate('Login');
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại đăng nhập"
+        >
+          <Text style={styles.backButtonText}>← Quay lại</Text>
+        </TouchableOpacity>
+      </View>
       <View style={styles.container}>
         <View style={styles.header}>
           <Text style={styles.title}>Đăng Ký</Text>
@@ -121,6 +134,22 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.bgDark,
+  },
+  topBar: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  backButtonText: {
+    color: COLORS.accentLight,
+    fontSize: 14,
+    fontWeight: 'bold',
   },
   container: {
     flex: 1,

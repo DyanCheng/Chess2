@@ -10,6 +10,7 @@ import { UsersModule } from './users/users.module';
 import { HistoryModule } from './history/history.module';
 import { IapModule } from './iap/iap.module';
 import { ShopModule } from './shop/shop.module';
+import { SepayModule } from './sepay/sepay.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { ShopModule } from './shop/shop.module';
     HistoryModule,
     IapModule,
     ShopModule,
+    SepayModule,
     BotModule,
     GameModule,
     MatchmakingModule,

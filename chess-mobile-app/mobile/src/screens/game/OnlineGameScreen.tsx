@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SafeAreaView, StyleSheet, Text, View, Modal } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Chess } from 'chess.js';
@@ -14,6 +14,17 @@ import { usePlayerStore } from '../../store/playerStore';
 import { BoardPosition, BoardState, ChessPiece, PieceType } from '../../types/chess';
 import { CardInHand } from '../../types/card';
 import { fromAlgebraic, toAlgebraic } from '../../utils/chessUtils';
+
+interface InGameDialog {
+  title: string;
+  message: string;
+  icon: string;
+  confirmText: string;
+  confirmStyle?: 'danger' | 'primary' | 'success';
+  cancelText?: string;
+  onConfirm: () => void;
+  onCancel?: () => void;
+}
 
 type OnlineRoute = RouteProp<RootStackParamList, 'GamePvP'>;
 type OnlineNavigation = NativeStackNavigationProp<RootStackParamList>;
@@ -149,6 +160,7 @@ export const OnlineGameScreen: React.FC = () => {
   const [drawOfferPending, setDrawOfferPending] = useState(false);
   const [boardFlipped, setBoardFlipped] = useState(color === 'b');
   const [clockNow, setClockNow] = useState(Date.now());
+  const [dialog, setDialog] = useState<InGameDialog | null>(null);
   const receivedAt = useRef(Date.now());
   const promptedDrawOfferBy = useRef<string | null>(null);
 
@@ -161,17 +173,22 @@ export const OnlineGameScreen: React.FC = () => {
 
     promptedDrawOfferBy.current = offeredBy;
     setDrawOfferPending(true);
-    Alert.alert('Đề nghị hòa', 'Đối thủ muốn kết thúc ván cờ với kết quả hòa.', [
-      {
-        text: 'Từ chối',
-        style: 'cancel',
-        onPress: () => activeSocket.emit('game:draw_respond', { gameId, accepted: false }),
+    setDialog({
+      title: 'Đề nghị hòa',
+      message: 'Đối thủ muốn kết thúc ván cờ với kết quả hòa. Bạn có đồng ý không?',
+      icon: '🤝',
+      confirmText: 'Chấp nhận',
+      confirmStyle: 'success',
+      cancelText: 'Từ chối',
+      onConfirm: () => {
+        setDialog(null);
+        activeSocket.emit('game:draw_respond', { gameId, accepted: true });
       },
-      {
-        text: 'Chấp nhận',
-        onPress: () => activeSocket.emit('game:draw_respond', { gameId, accepted: true }),
+      onCancel: () => {
+        setDialog(null);
+        activeSocket.emit('game:draw_respond', { gameId, accepted: false });
       },
-    ], { cancelable: false });
+    });
   }, [gameId, playerId]);
 
   useEffect(() => {
@@ -240,9 +257,18 @@ export const OnlineGameScreen: React.FC = () => {
       if (result.accepted) {
         setNotice('Hai bên đã đồng ý hòa.');
       } else if (result.offeredBy === playerId) {
-        setNotice(result.reason === 'opponent_moved'
+        const msg = result.reason === 'opponent_moved'
           ? 'Đề nghị hòa đã hết hiệu lực sau nước đi của đối thủ.'
-          : 'Đối thủ đã từ chối đề nghị hòa.');
+          : 'Đối thủ đã từ chối đề nghị hòa.';
+        setNotice(msg);
+        setDialog({
+          title: 'Đối thủ từ chối hòa',
+          message: msg,
+          icon: '⚔️',
+          confirmText: 'Đánh tiếp',
+          confirmStyle: 'primary',
+          onConfirm: () => setDialog(null),
+        });
       }
     };
     const onConnect = () => {
@@ -431,24 +457,39 @@ export const OnlineGameScreen: React.FC = () => {
     setSelected(piece && piece.color === (color === 'w' ? 'white' : 'black') ? position : null);
   };
 
-  const resign = () => Alert.alert('Đầu hàng', 'Bạn có chắc chắn muốn đầu hàng ván này?', [
-    { text: 'Tiếp tục chơi', style: 'cancel' },
-    { text: 'Đầu hàng', style: 'destructive', onPress: () => socket?.emit('game:resign', { gameId }) },
-  ]);
+  const resign = () => {
+    setDialog({
+      title: 'Xác nhận đầu hàng',
+      message: 'Bạn có chắc chắn muốn đầu hàng ván này không? Bạn sẽ bị tính là THUA.',
+      icon: '🏳️',
+      confirmText: 'Đầu hàng',
+      confirmStyle: 'danger',
+      cancelText: 'Tiếp tục chơi',
+      onConfirm: () => {
+        setDialog(null);
+        socket?.emit('game:resign', { gameId });
+      },
+      onCancel: () => setDialog(null),
+    });
+  };
 
   const offerDraw = () => {
     if (!socket?.connected || !activeGame || drawOfferPending) return;
-    Alert.alert('Đề nghị hòa', 'Gửi lời đề nghị hòa cho đối thủ?', [
-      { text: 'Hủy', style: 'cancel' },
-      {
-        text: 'Gửi đề nghị',
-        onPress: () => {
-          setNotice(null);
-          setDrawOfferPending(true);
-          socket.emit('game:draw_offer', { gameId });
-        },
+    setDialog({
+      title: 'Đề nghị hòa',
+      message: 'Bạn có muốn gửi lời đề nghị hòa đến đối thủ không?',
+      icon: '🤝',
+      confirmText: 'Gửi đề nghị',
+      confirmStyle: 'primary',
+      cancelText: 'Hủy',
+      onConfirm: () => {
+        setDialog(null);
+        setNotice('Đã gửi đề nghị hòa. Đang chờ phản hồi từ đối thủ...');
+        setDrawOfferPending(true);
+        socket.emit('game:draw_offer', { gameId });
       },
-    ]);
+      onCancel: () => setDialog(null),
+    });
   };
 
   const exitMatch = () => {
@@ -456,17 +497,20 @@ export const OnlineGameScreen: React.FC = () => {
       navigation.navigate('MainTabs', { screen: 'Home' });
       return;
     }
-    Alert.alert('Thoát trận', 'Thoát ván đang diễn ra sẽ tính là đầu hàng. Bạn muốn tiếp tục?', [
-      { text: 'Ở lại', style: 'cancel' },
-      {
-        text: 'Thoát trận',
-        style: 'destructive',
-        onPress: () => {
-          socket?.emit('game:resign', { gameId });
-          navigation.navigate('MainTabs', { screen: 'Home' });
-        },
+    setDialog({
+      title: 'Thoát trận',
+      message: 'Thoát ván đang diễn ra sẽ tính là đầu hàng. Bạn muốn tiếp tục?',
+      icon: '🚪',
+      confirmText: 'Thoát trận',
+      confirmStyle: 'danger',
+      cancelText: 'Ở lại',
+      onConfirm: () => {
+        setDialog(null);
+        socket?.emit('game:resign', { gameId });
+        navigation.navigate('MainTabs', { screen: 'Home' });
       },
-    ]);
+      onCancel: () => setDialog(null),
+    });
   };
 
   const statusText = !game
@@ -491,9 +535,9 @@ export const OnlineGameScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityLabel="Thoát trận"
             onPress={exitMatch}
-            style={styles.headerButton}
+            style={styles.exitButton}
           >
-            <Text style={styles.headerButtonText}>×</Text>
+            <Text style={styles.exitButtonText}>✕ Thoát</Text>
           </Pressable>
           <View style={styles.headerTitle}>
             <Text style={styles.title} numberOfLines={1}>Đấu trường Ma Pháp</Text>
@@ -574,9 +618,23 @@ export const OnlineGameScreen: React.FC = () => {
         <CardHand
           cards={handCards}
           selectedCard={selectedCard}
-          onSelectCard={setSelectedCard}
-          onUseCard={useSkillCard}
-          isPlayerTurn
+          onSelectCard={(c) => {
+            setSelectedCard(c);
+            if (!c) {
+              setTargetingCard(null);
+              setTargetingFrom(null);
+            }
+          }}
+          onUseCard={(c) => {
+            if (targetingCard?.card.id === c.card.id) {
+              setTargetingCard(null);
+              setTargetingFrom(null);
+              setNotice(null);
+            } else {
+              useSkillCard(c);
+            }
+          }}
+          isPlayerTurn={!!isMyTurn}
           targetingCardId={targetingCard?.card.id}
         />
 
@@ -594,8 +652,17 @@ export const OnlineGameScreen: React.FC = () => {
             <>
               <Pressable
                 accessibilityRole="button"
-                disabled={!canSendAction || drawOfferPending}
-                onPress={offerDraw}
+                onPress={() => {
+                  if (!isConnected) {
+                    setNotice('Chưa kết nối đến máy chủ.');
+                    return;
+                  }
+                  if (drawOfferPending) {
+                    setNotice('Đang chờ đối thủ phản hồi đề nghị hòa.');
+                    return;
+                  }
+                  offerDraw();
+                }}
                 style={[styles.actionButton, styles.drawButton, (!canSendAction || drawOfferPending) && styles.disabledButton]}
               >
                 <Text style={styles.actionIcon}>♧</Text>
@@ -603,8 +670,13 @@ export const OnlineGameScreen: React.FC = () => {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                disabled={!canSendAction}
-                onPress={resign}
+                onPress={() => {
+                  if (!isConnected) {
+                    setNotice('Chưa kết nối đến máy chủ.');
+                    return;
+                  }
+                  resign();
+                }}
                 style={[styles.actionButton, styles.resignButton, !canSendAction && styles.disabledButton]}
               >
                 <Text style={[styles.actionIcon, styles.resignIcon]}>⚑</Text>
@@ -630,6 +702,41 @@ export const OnlineGameScreen: React.FC = () => {
           )}
         </View>
       </View>
+
+      {/* In-Game Custom Modal for Confirmations & Opponent Draw Dialogs */}
+      {!!dialog && (
+        <View style={styles.dialogOverlay}>
+          <View style={styles.dialogContainer}>
+            <Text style={styles.dialogIcon}>{dialog.icon}</Text>
+            <Text style={styles.dialogTitle}>{dialog.title}</Text>
+            <Text style={styles.dialogMessage}>{dialog.message}</Text>
+
+            <View style={styles.dialogActions}>
+              {dialog.cancelText && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={[styles.dialogBtn, styles.dialogCancelBtn]}
+                  onPress={dialog.onCancel}
+                >
+                  <Text style={styles.dialogCancelText}>{dialog.cancelText}</Text>
+                </Pressable>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                style={[
+                  styles.dialogBtn,
+                  dialog.confirmStyle === 'danger' && styles.dialogDangerBtn,
+                  dialog.confirmStyle === 'success' && styles.dialogSuccessBtn,
+                  (!dialog.confirmStyle || dialog.confirmStyle === 'primary') && styles.dialogPrimaryBtn,
+                ]}
+                onPress={dialog.onConfirm}
+              >
+                <Text style={styles.dialogConfirmText}>{dialog.confirmText}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 };
@@ -650,6 +757,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
+  },
+  exitButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  exitButtonText: {
+    color: '#FF8B92',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
   headerButton: {
     width: 44,
@@ -869,5 +989,90 @@ const styles = StyleSheet.create({
   },
   disabledButton: {
     opacity: 0.45,
+  },
+  dialogOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(5, 3, 10, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.lg,
+    zIndex: 99999,
+  },
+  dialogContainer: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: '#1E1528',
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: '#C8AA6E',
+    padding: SPACING.lg,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.5,
+    shadowRadius: 10,
+    elevation: 12,
+  },
+  dialogIcon: {
+    fontSize: 40,
+    marginBottom: SPACING.sm,
+  },
+  dialogTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#F0E6D2',
+    textAlign: 'center',
+    marginBottom: SPACING.sm,
+    letterSpacing: 0.5,
+  },
+  dialogMessage: {
+    fontSize: 14,
+    color: '#D8D0E0',
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: SPACING.lg,
+  },
+  dialogActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    width: '100%',
+  },
+  dialogBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: SPACING.md,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dialogCancelBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: '#5A4A78',
+  },
+  dialogCancelText: {
+    color: '#C0B5D0',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  dialogPrimaryBtn: {
+    backgroundColor: '#5B3A8C',
+    borderWidth: 1,
+    borderColor: '#8F5ED6',
+  },
+  dialogDangerBtn: {
+    backgroundColor: '#9E2A2B',
+    borderWidth: 1,
+    borderColor: '#E63946',
+  },
+  dialogSuccessBtn: {
+    backgroundColor: '#1B6A3B',
+    borderWidth: 1,
+    borderColor: '#2ECC71',
+  },
+  dialogConfirmText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: 'bold',
   },
 });

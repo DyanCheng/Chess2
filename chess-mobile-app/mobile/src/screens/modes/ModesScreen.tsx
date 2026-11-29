@@ -65,7 +65,7 @@ const BOTS = [
 // HEADER
 // ============================================================
 const Header = () => {
-  const { styles, isDark, toggle } = useTheme();
+  const { styles, isDark, toggle, onNavigate } = useTheme();
   const username = useAuthStore(state => state.username);
   const isAuthenticated = useAuthStore(state => state.isAuthenticated);
   const displayName = isAuthenticated ? username || 'Tài khoản' : 'Khách';
@@ -73,6 +73,14 @@ const Header = () => {
   return (
   <View style={styles.header}>
     <View style={styles.row}>
+      <TouchableOpacity
+        style={styles.backBtn}
+        onPress={() => onNavigate?.('home')}
+        accessibilityRole="button"
+        accessibilityLabel="Quay lại"
+      >
+        <Text style={styles.backBtnText}>←</Text>
+      </TouchableOpacity>
       <View style={styles.logoBox}><Text style={styles.logoIcon}>♚</Text></View>
       <Text style={styles.logoText}>ARCANE CHESS</Text>
     </View>
@@ -573,6 +581,11 @@ const makeStyles = (COLORS: Palette) => StyleSheet.create({
     paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md, paddingTop: SPACING.xxl + 20,
     backgroundColor: COLORS.backgroundDark, borderBottomWidth: 1, borderBottomColor: COLORS.border,
   },
+  backBtn: {
+    width: 34, height: 34, borderRadius: BORDER_RADIUS.sm, backgroundColor: COLORS.backgroundCard,
+    borderWidth: 1, borderColor: COLORS.border, justifyContent: 'center', alignItems: 'center', marginRight: SPACING.sm,
+  },
+  backBtnText: { fontSize: 16, color: COLORS.primary, fontWeight: FONT_WEIGHT.bold },
   logoBox: {
     width: 34, height: 34, borderRadius: BORDER_RADIUS.sm, backgroundColor: COLORS.backgroundCard,
     borderWidth: 1, borderColor: COLORS.primary, justifyContent: 'center', alignItems: 'center', marginRight: SPACING.sm,

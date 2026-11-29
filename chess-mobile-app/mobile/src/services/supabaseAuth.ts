@@ -110,6 +110,97 @@ export function createSupabaseAuth(getConfig: () => SupabaseAuthConfig) {
         refresh_token: refreshToken,
       }, getConfig());
     },
+
+    async resetPasswordForEmail(email: string): Promise<void> {
+      const baseUrl = getConfig().url?.trim().replace(/\/+$/, '');
+      const publishableKey = getConfig().publishableKey?.trim();
+      if (!baseUrl || !publishableKey) {
+        throw new Error('Thiếu cấu hình Supabase công khai trong ứng dụng.');
+      }
+
+      const response = await fetch(`${baseUrl}/auth/v1/recover`, {
+        method: 'POST',
+        headers: {
+          apikey: publishableKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      });
+
+      if (!response.ok) {
+        const text = await response.text();
+        let payload: unknown;
+        try {
+          payload = text ? JSON.parse(text) : null;
+        } catch {
+          throw new Error('Supabase trả về phản hồi không hợp lệ.');
+        }
+        const details = getErrorDetails(payload);
+        if (response.status === 429) {
+          throw new SupabaseAuthError('Yêu cầu đang bị giới hạn. Vui lòng thử lại sau.', response.status, details.code);
+        }
+        throw new SupabaseAuthError(details.message, response.status, details.code);
+      }
+    },
+
+    async verifyOtpAndResetPassword(email: string, token: string, newPassword: string): Promise<TokenSession> {
+      const baseUrl = getConfig().url?.trim().replace(/\/+$/, '');
+      const publishableKey = getConfig().publishableKey?.trim();
+      if (!baseUrl || !publishableKey) {
+        throw new Error('Thiếu cấu hình Supabase công khai trong ứng dụng.');
+      }
+
+      const verifyRes = await fetch(`${baseUrl}/auth/v1/verify`, {
+        method: 'POST',
+        headers: {
+          apikey: publishableKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          type: 'recovery',
+          token: token.trim(),
+          email: email.trim().toLowerCase(),
+        }),
+      });
+
+      const verifyText = await verifyRes.text();
+      let verifyPayload: any;
+      try {
+        verifyPayload = verifyText ? JSON.parse(verifyText) : null;
+      } catch {
+        throw new Error('Mã xác thực không hợp lệ hoặc đã hết hạn.');
+      }
+
+      if (!verifyRes.ok || !verifyPayload?.access_token) {
+        const details = getErrorDetails(verifyPayload);
+        throw new SupabaseAuthError(details.message, verifyRes.status, details.code);
+      }
+
+      const updateRes = await fetch(`${baseUrl}/auth/v1/user`, {
+        method: 'PUT',
+        headers: {
+          apikey: publishableKey,
+          Authorization: `Bearer ${verifyPayload.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ password: newPassword }),
+      });
+
+      if (!updateRes.ok) {
+        const updateText = await updateRes.text();
+        let updatePayload: any;
+        try {
+          updatePayload = updateText ? JSON.parse(updateText) : null;
+        } catch {}
+        const details = getErrorDetails(updatePayload);
+        throw new SupabaseAuthError(details.message, updateRes.status, details.code);
+      }
+
+      return {
+        accessToken: verifyPayload.access_token,
+        refreshToken: verifyPayload.refresh_token,
+      };
+    },
   };
 }
 

@@ -1,11 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, StyleSheet, Switch } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Switch, TouchableOpacity } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { COLORS } from '../../constants/theme';
 import { GradientButton } from '../../components/common/GradientButton';
 import { serverConfig } from '../../services/serverConfig';
 import { useAuthStore } from '../../store/authStore';
 
 export const SettingsScreen = () => {
+  let navigation: any = null;
+  try {
+    navigation = useNavigation<any>();
+  } catch {
+    // Graceful fallback when rendered outside NavigationContainer in tests
+  }
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [serverUrl, setServerUrl] = useState('');
@@ -48,7 +55,21 @@ export const SettingsScreen = () => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Cài Đặt</Text>
+      <View style={styles.headerRow}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => {
+            if (navigation.canGoBack()) navigation.goBack();
+            else navigation.navigate('Home');
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+        >
+          <Text style={styles.backButtonText}>← Quay lại</Text>
+        </TouchableOpacity>
+        <Text style={styles.title}>Cài Đặt</Text>
+        <View style={{ width: 75 }} />
+      </View>
       <Text style={styles.settingLabel}>Máy chủ PvP trên cùng mạng Wi-Fi</Text>
       <TextInput style={styles.input} value={serverUrl} onChangeText={setServerUrl}
         placeholder="http://192.168.1.10:8082" placeholderTextColor={COLORS.textMuted}
@@ -90,13 +111,32 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.bgDark,
     padding: 20,
-    paddingTop: 50,
+    paddingTop: 40,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  backButtonText: {
+    color: COLORS.accentLight,
+    fontSize: 14,
+    fontWeight: 'bold',
   },
   title: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: 'bold',
     color: 'white',
-    marginBottom: 30,
+    textAlign: 'center',
   },
   settingItem: {
     flexDirection: 'row',
