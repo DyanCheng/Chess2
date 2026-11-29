@@ -2,9 +2,11 @@
 // HPBar - Health Points bar with shield and animation
 // ============================================================
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SHADOWS } from '../../constants/theme';
+
+import { useAppTheme } from '../../hooks/useAppTheme';
+import { SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants/theme';
 import { PlayerHP } from '../../types/player';
 
 interface HPBarProps {
@@ -22,6 +24,8 @@ export const HPBar: React.FC<HPBarProps> = ({
   compact = false,
   isOpponent = false,
 }) => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const animWidth = useRef(new Animated.Value(hp.current / (maxHP || hp.max))).current;
   const shakeAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -124,7 +128,7 @@ export const HPBar: React.FC<HPBarProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
   container: {
     width: '100%',
   },

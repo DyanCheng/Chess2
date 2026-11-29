@@ -2,9 +2,11 @@
 // CardHand - Card hand display during game
 // ============================================================
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants/theme';
+
+import { useAppTheme } from '../../hooks/useAppTheme';
+import { SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants/theme';
 import { RARITY_CONFIG } from '../../constants/cards';
 import { CardInHand } from '../../types/card';
 import { SKILL_CARD_BY_ID } from '../../constants/skillCards';
@@ -26,6 +28,8 @@ export const CardHand: React.FC<CardHandProps> = ({
   isPlayerTurn,
   targetingCardId,
 }) => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const selectedSkill = selectedCard ? SKILL_CARD_BY_ID[selectedCard.card.id] : null;
   return (
     <View style={styles.container}>
@@ -103,6 +107,8 @@ const GameCard: React.FC<GameCardProps> = ({
   targeting,
   index,
 }) => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const { card } = cardInHand;
   const rarityConfig = RARITY_CONFIG[card.rarity];
   const skill = SKILL_CARD_BY_ID[card.id];
@@ -153,7 +159,7 @@ const GameCard: React.FC<GameCardProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
   container: {
     paddingVertical: SPACING.sm,
     gap: SPACING.xs,

@@ -81,6 +81,11 @@ export function useGame() {
     dealStartingHand();
   }, [initGame, dealStartingHand]);
 
+  // Start a local hot-seat game. Both players share one board and take turns on this device.
+  const startLocalGame = useCallback(() => {
+    initGame('local', 'white');
+  }, [initGame]);
+
   // Start a new PVE (bot) game
   const startBotGame = useCallback((botLevel: BotDifficulty) => {
     initGame('pve', 'white');
@@ -176,11 +181,11 @@ export function useGame() {
     selectedCard, targetingCard, showGameOverModal, gameResult,
 
     // Actions
-    startPvPGame, startBotGame, selectSquare, makeMove,
+    startPvPGame, startBotGame, startLocalGame, selectSquare, makeMove,
     selectCard, useCard, selectCardTarget, agreeDraw, resignGame, resetGame,
 
     // Computed
-    isPlayerTurn: currentTurn === playerColor,
+    isPlayerTurn: mode === 'local' || currentTurn === playerColor,
     isGameOver: status === 'finished',
     moveCount: moveHistory.length,
   };

@@ -507,7 +507,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
   // Select a square on the board
   selectSquare: (pos) => {
-    const { board, currentTurn, playerColor, selectedSquare, validMoves, status, targetingCard } = get();
+    const { board, currentTurn, playerColor, mode, selectedSquare, validMoves, status, targetingCard } = get();
     if (status !== 'playing') return;
     if (targetingCard) {
       get().selectCardTarget(pos);
@@ -523,7 +523,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     const piece = board[pos.row][pos.col];
 
     // If clicking on player's own piece, select it
-    if (piece && piece.color === currentTurn && piece.color === playerColor) {
+    if (piece && piece.color === currentTurn && (mode === 'local' || piece.color === playerColor)) {
       const moves = localLegalMoves(pos, getLocalMoveRules(get().activeEffects));
       set({
         selectedSquare: pos,
@@ -794,8 +794,9 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   },
 
   resignGame: () => {
-    const { playerColor } = get();
-    const winner = playerColor === 'white' ? 'black' : 'white';
+    const { playerColor, currentTurn, mode } = get();
+    const resigningColor = mode === 'local' ? currentTurn : playerColor;
+    const winner = resigningColor === 'white' ? 'black' : 'white';
     set({
       status: 'finished',
       gameResult: { winner, reason: 'Đầu hàng' },

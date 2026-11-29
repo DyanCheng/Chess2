@@ -2,9 +2,11 @@
 // ChessSquare - Individual board square with piece
 // ============================================================
 
-import React, { useRef, useEffect } from 'react';
+import React, { useMemo, useRef, useEffect } from 'react';
 import { TouchableOpacity, Text, StyleSheet, Animated, View } from 'react-native';
-import { COLORS, FONT_SIZES } from '../../constants/theme';
+
+import { useAppTheme } from '../../hooks/useAppTheme';
+import { FONT_SIZES } from '../../constants/theme';
 import { ChessPiece } from '../../types/chess';
 import { PIECE_SYMBOLS } from '../../constants/chess';
 import { toAlgebraic } from '../../utils/chessUtils';
@@ -17,6 +19,7 @@ interface ChessSquareProps {
   isSelected: boolean;
   isValidMove: boolean;
   isEffectSquare?: boolean;
+  isFogged?: boolean;
   isLastMove: boolean;
   isCapture: boolean;
   size: number;
@@ -31,11 +34,14 @@ export const ChessSquare: React.FC<ChessSquareProps> = React.memo(({
   isSelected,
   isValidMove,
   isEffectSquare = false,
+  isFogged = false,
   isLastMove,
   isCapture,
   size,
   onPress,
 }) => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const pieceScaleAnim = useRef(new Animated.Value(piece ? 1 : 0)).current;
 
@@ -89,7 +95,9 @@ export const ChessSquare: React.FC<ChessSquareProps> = React.memo(({
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`Ô ${toAlgebraic({ row, col })}`}
+      accessibilityLabel={isFogged
+        ? `Ô ${toAlgebraic({ row, col })}, ngoài tầm nhìn`
+        : `Ô ${toAlgebraic({ row, col })}`}
       activeOpacity={0.8}
       onPress={onPress}
       onPressIn={handlePressIn}
@@ -150,6 +158,15 @@ export const ChessSquare: React.FC<ChessSquareProps> = React.memo(({
         </Animated.View>
       )}
 
+      {isFogged && (
+        <View
+          pointerEvents="none"
+          style={[styles.fogOverlay, { width: size, height: size }]}
+        >
+          <Text style={[styles.fogMark, { fontSize: size * 0.25 }]}>···</Text>
+        </View>
+      )}
+
       {/* Valid move indicator */}
       {isValidMove && !isCapture && (
         <View style={[styles.validMoveIndicator, { width: size * 0.3, height: size * 0.3 }]} />
@@ -172,7 +189,7 @@ export const ChessSquare: React.FC<ChessSquareProps> = React.memo(({
   );
 });
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
   square: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -193,6 +210,17 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: COLORS.accentLight,
     backgroundColor: 'rgba(124, 58, 237, 0.18)',
+  },
+  fogOverlay: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(11, 16, 32, 0.88)',
+  },
+  fogMark: {
+    color: 'rgba(255, 255, 255, 0.55)',
+    fontWeight: '700',
+    letterSpacing: 2,
   },
   pieceContainer: {
     alignItems: 'center',

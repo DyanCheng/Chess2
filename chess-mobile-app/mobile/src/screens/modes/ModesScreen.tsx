@@ -410,6 +410,10 @@ const PracticeSection = () => {
         <TouchableOpacity style={styles.botBtn} onPress={() => onNavigate?.(`bot:${bot}`)}>
           <Text style={styles.botBtnText}>⚙️  CHỌN CẤP ĐỘ & VÀO ĐẤU</Text>
         </TouchableOpacity>
+
+        <TouchableOpacity style={styles.botBtn} onPress={() => onNavigate?.('local-game')}>
+          <Text style={styles.botBtnText}>♟  HAI NGƯỜI TRÊN CÙNG THIẾT BỊ</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={[styles.panel, { marginTop: SPACING.md }]}>
