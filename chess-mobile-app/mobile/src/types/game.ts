@@ -6,7 +6,7 @@ import { BoardState, ChessMove, GameResult, PieceColor } from './chess';
 import { CardEffect, CardInHand } from './card';
 import { PlayerHP, PlayerProfile } from './player';
 
-export type GameMode = 'pvp' | 'pve';
+export type GameMode = 'pvp' | 'pve' | 'local';
 export type GameStatus = 'waiting' | 'playing' | 'paused' | 'finished';
 
 export interface BotDifficulty {
@@ -72,7 +72,7 @@ export interface MatchmakingRequest {
 }
 
 export interface MatchmakingStatus {
-  status: 'searching' | 'found' | 'cancelled';
+  status: 'searching' | 'candidate' | 'found' | 'cancelled';
   estimatedWait: number;
   playersOnline: number;
   gameId?: string;

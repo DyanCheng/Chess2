@@ -12,7 +12,8 @@ import {
   TextStyle,
   View,
 } from 'react-native';
-import { COLORS, GRADIENTS, SHADOWS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants/theme';
+import { SHADOWS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants/theme';
+import { useAppTheme } from '../../hooks/useAppTheme';
 
 interface GradientButtonProps {
   title: string;
@@ -37,6 +38,7 @@ export const GradientButton: React.FC<GradientButtonProps> = ({
   textStyle,
   fullWidth = false,
 }) => {
+  const { legacyColors: COLORS } = useAppTheme();
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const opacityAnim = useRef(new Animated.Value(1)).current;
 
@@ -144,7 +146,7 @@ export const GradientButton: React.FC<GradientButtonProps> = ({
         ]}
       >
         {icon && (
-          <Text style={[styles.icon, { fontSize: getTextSize() + 2 }]}>{icon}</Text>
+          <Text style={{ fontSize: getTextSize() + 2, color: COLORS.textPrimary }}>{icon}</Text>
         )}
         <Text
           style={[
@@ -175,9 +177,6 @@ const styles = StyleSheet.create({
     fontWeight: FONT_WEIGHTS.bold,
     textAlign: 'center',
     letterSpacing: 0.5,
-  },
-  icon: {
-    color: COLORS.textPrimary,
   },
   disabled: {
     opacity: 0.5,

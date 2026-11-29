@@ -4,7 +4,9 @@
 
 import React, { useMemo } from 'react';
 import { Text, View, StyleSheet, useWindowDimensions } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS, SHADOWS } from '../../constants/theme';
+
+import { useAppTheme } from '../../hooks/useAppTheme';
+import { SPACING, BORDER_RADIUS, SHADOWS } from '../../constants/theme';
 import { BoardState, BoardPosition } from '../../types/chess';
 import { BOARD_SIZE, BOARD_PADDING, COLUMNS } from '../../constants/chess';
 import { ChessSquare } from './ChessSquare';
@@ -30,11 +32,13 @@ interface ChessBoardProps {
   selectedSquare: BoardPosition | null;
   validMoves: BoardPosition[];
   effectSquares?: BoardPosition[];
+  unknownSquares?: BoardPosition[];
   lastMove: { from: BoardPosition; to: BoardPosition } | null;
   onSquarePress: (pos: BoardPosition) => void;
   isFlipped?: boolean;
   isInteractive?: boolean;
   maxBoardWidth?: number;
+  accentColor?: string;
 }
 
 export const ChessBoard: React.FC<ChessBoardProps> = ({
@@ -42,12 +46,16 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   selectedSquare,
   validMoves,
   effectSquares = [],
+  unknownSquares = [],
   lastMove,
   onSquarePress,
   isFlipped = false,
   isInteractive = true,
   maxBoardWidth,
+  accentColor,
 }) => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const { width, height } = useWindowDimensions();
   const squareSize = calculateBoardSquareSize(width, height, maxBoardWidth);
 
@@ -86,9 +94,9 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   return (
     <View style={styles.boardContainer}>
       {/* Board shadow/glow frame */}
-      <View style={styles.boardFrame}>
+      <View style={[styles.boardFrame, accentColor ? { backgroundColor: accentColor } : null]}>
         {/* Ornate border */}
-        <View style={styles.boardBorder}>
+        <View style={[styles.boardBorder, accentColor ? { backgroundColor: accentColor } : null]}>
           <View style={styles.board}>
             {rows.map(row => (
               <View key={`row-${row}`} style={styles.row}>
@@ -99,6 +107,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   const isValidMove = isValidMoveSquare(row, col);
                   const isLastMove = isLastMoveSquare(row, col);
                   const isEffectSquare = effectSquares.some(position => position.row === row && position.col === col);
+                  const isFogged = unknownSquares.some(position => position.row === row && position.col === col);
 
                   return (
                     <ChessSquare
@@ -110,6 +119,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                       isSelected={isSelected}
                       isValidMove={isValidMove}
                       isEffectSquare={isEffectSquare}
+                      isFogged={isFogged}
                       isLastMove={isLastMove}
                       isCapture={isValidMove && piece !== null}
                       size={squareSize}
@@ -135,7 +145,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
   boardContainer: {
     alignItems: 'center',
     paddingVertical: SPACING.sm,

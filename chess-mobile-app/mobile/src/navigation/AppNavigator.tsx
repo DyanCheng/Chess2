@@ -84,6 +84,9 @@ const navigateArcane = (
     case 'room-game':
       if (params && 'gameId' in params) navigation.navigate('GamePvP', params);
       break;
+    case 'local-game':
+      navigation.navigate('GameLocal');
+      break;
     case 'bot':
       navigation.navigate('GamePvE', { botId: BOT_LEVELS[0].id });
       break;
@@ -216,6 +219,7 @@ export const AppNavigator = () => {
               </>
             )}
             <Stack.Screen name="GamePvE" component={GameScreen} />
+            <Stack.Screen name="GameLocal" component={GameScreen} />
           </>
         ) : (
           <>

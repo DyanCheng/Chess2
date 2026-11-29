@@ -4,7 +4,8 @@
 
 import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
-import { COLORS, BORDER_RADIUS, SPACING, SHADOWS } from '../../constants/theme';
+import { BORDER_RADIUS, SPACING, SHADOWS } from '../../constants/theme';
+import { useAppTheme } from '../../hooks/useAppTheme';
 
 interface GlassCardProps {
   children: React.ReactNode;
@@ -19,6 +20,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
   variant = 'default',
   padding = SPACING.lg,
 }) => {
+  const { legacyColors: COLORS } = useAppTheme();
   const getVariantStyle = (): ViewStyle => {
     switch (variant) {
       case 'elevated':

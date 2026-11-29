@@ -2,9 +2,10 @@
 // CardDetail - Full card detail modal view
 // ============================================================
 
-import React from 'react';
+import React, { useMemo } from 'react';
+import { useAppTheme } from '../../hooks/useAppTheme';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, Animated } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SHADOWS } from '../../constants/theme';
+import { SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SHADOWS } from '../../constants/theme';
 import { RARITY_CONFIG } from '../../constants/cards';
 import { Card } from '../../types/card';
 import { GradientButton } from '../common/GradientButton';
@@ -24,6 +25,8 @@ export const CardDetail: React.FC<CardDetailProps> = ({
   onBuy,
   showBuyButton = false,
 }) => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   if (!card) return null;
 
   const rarity = RARITY_CONFIG[card.rarity];
@@ -122,7 +125,7 @@ export const CardDetail: React.FC<CardDetailProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>['legacyColors']) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.8)',

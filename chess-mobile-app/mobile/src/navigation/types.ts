@@ -27,6 +27,7 @@ export type RootStackParamList = {
   Register: undefined;
   GamePvP: { gameId: string; color: 'w' | 'b'; opponentId: string; playerId: string };
   GamePvE: { botId: string };
+  GameLocal: { botId?: string } | undefined;
   Matchmaking: {
     queueType: 'RANKED' | 'CASUAL';
     timeControlId: string;

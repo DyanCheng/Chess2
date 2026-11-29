@@ -29,6 +29,7 @@ interface GameOverModalProps {
   ratingChange?: number;
   matchId?: string;
   playAgainLabel?: string;
+  localTwoPlayer?: boolean;
   onPlayAgain: () => void;
   onGoHome: () => void;
 }
@@ -43,6 +44,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   ratingChange = 0,
   matchId,
   playAgainLabel = 'Chơi lại',
+  localTwoPlayer = false,
   onPlayAgain,
   onGoHome,
 }) => {
@@ -96,6 +98,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   }, [isWin, matchId, opacityAnim, rotateAnim, scaleAnim, visible]);
 
   const getResultTitle = () => {
+    if (localTwoPlayer && winner !== 'draw') {
+      return winner === 'white' ? 'TRẮNG THẮNG!' : 'ĐEN THẮNG!';
+    }
     if (isWin) return 'CHIẾN THẮNG!';
     if (isDraw) return 'HÒA!';
     return 'THẤT BẠI';

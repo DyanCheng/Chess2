@@ -2,9 +2,11 @@
 // PlayerAvatar - Avatar with level badge and online indicator
 // ============================================================
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, Image, StyleSheet, ViewStyle } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SHADOWS } from '../../constants/theme';
+
+import { useAppTheme } from '../../hooks/useAppTheme';
+import { SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SHADOWS } from '../../constants/theme';
 
 interface PlayerAvatarProps {
   avatarUrl?: string;
@@ -25,6 +27,8 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
   showLevel = true,
   style,
 }) => {
+  const { legacyColors: COLORS } = useAppTheme();
+  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
   const getDimension = () => {
     switch (size) {
       case 'small': return 40;
@@ -99,7 +103,7 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
   container: {
     position: 'relative',
     alignItems: 'center',
