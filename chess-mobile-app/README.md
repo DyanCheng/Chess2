@@ -71,9 +71,9 @@ adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
 ## Kết nối Supabase (tài khoản và lịch sử PvP)
 
 1. Project `S.A.N.D` đã được nối qua MCP. Các migration đã áp dụng được lưu trong [supabase/migrations](supabase/migrations), gồm căn chỉnh schema trận đấu/RLS, ví, sổ giao dịch IAP và hàm mua hàng an toàn. Không chạy các file cũ trong `database/migrations/` lên project này.
-2. `.env` cục bộ đã có URL và publishable key. Thêm `SUPABASE_SECRET_KEY` từ Supabase Dashboard → Settings → API Keys trước khi chạy backend. Backend cũng nhận tên biến cũ `SUPABASE_ANON_KEY`/`SUPABASE_SERVICE_ROLE_KEY` khi chạy trực tiếp. **Không đặt secret/service-role key trong mobile hoặc commit `.env`.**
-3. Chạy `docker compose up --build -d backend`. Kiểm tra `http://localhost:8081/health/database`: phải trả `{"status":"connected"}`. Endpoint `/health` chỉ kiểm tra tiến trình backend, không xác nhận Supabase.
-4. Trong app Expo Go, vào **Cài đặt**, lưu URL backend qua IP LAN (không dùng `localhost` trên điện thoại), bấm **Kiểm tra Supabase**. Ở **Hồ sơ**, chọn **Đăng nhập / Đăng ký**. Nếu Supabase bật xác nhận email, mở email xác nhận rồi đăng nhập. Lịch sử ván của tài khoản nằm ở **Lịch sử → Tải lịch sử online**.
+2. Sao chép `mobile/.env.example` thành `mobile/.env`, thay IP mẫu bằng IPv4 LAN của máy ở cả `EXPO_PUBLIC_API_URL` và `REACT_NATIVE_PACKAGER_HOSTNAME`, rồi điền URL/publishable key của Supabase. Trong `.env` cạnh `docker-compose.yml`, thêm `SUPABASE_SECRET_KEY` từ Supabase Dashboard → Settings → API Keys trước khi chạy backend. Backend cũng nhận tên biến cũ `SUPABASE_ANON_KEY`/`SUPABASE_SERVICE_ROLE_KEY` khi chạy trực tiếp. **Không đặt secret/service-role key trong mobile hoặc commit `.env`.**
+3. Chạy `docker compose up --build -d backend`. Kiểm tra `http://localhost:8082/health/database`: phải trả `{"status":"connected"}`. Endpoint `/health` chỉ kiểm tra tiến trình backend, không xác nhận Supabase.
+4. Khởi động lại Metro sau khi đổi `.env`: `npm start -- --clear`. QR phải hiển thị `exp://<IP-LAN>:8081`, không phải `127.0.0.1`. Trong app Expo Go, vào **Cài đặt**, lưu URL backend qua IP LAN, bấm **Kiểm tra Supabase**. Ở **Hồ sơ**, chọn **Đăng nhập / Đăng ký**. Nếu Supabase bật xác nhận email, mở email xác nhận rồi đăng nhập. Lịch sử ván của tài khoản nằm ở **Lịch sử → Tải lịch sử online**.
 
 Backend xử lý đăng ký/đăng nhập bằng Supabase Auth; hồ sơ được đọc/cập nhật qua `GET/PUT /player/profile` với Bearer token và chính sách RLS theo `auth.uid()`. `POST /auth/refresh` làm mới phiên. `GET /matches/history` chỉ trả ván có player ID khớp tài khoản đã xác thực. Refresh token được giữ bằng Expo SecureStore; khóa Supabase đặc quyền chỉ dùng ở backend để lưu `matches`, `match_players` và `match_moves`.
 
@@ -90,10 +90,10 @@ Phần PvP, presence và phòng tùy chỉnh hiện vẫn dùng trạng thái tr
 ```powershell
 docker compose up --build -d backend
 docker compose ps
-Invoke-WebRequest http://localhost:8081/health
+Invoke-WebRequest http://localhost:8082/health
 ```
 
-Lệnh trên chỉ khởi động backend production ở cổng 8081 trên máy chủ (Docker ánh xạ vào cổng 8080 của container). Redis được giữ trong profile `scaling` nhưng **chưa được backend sử dụng**, nên không cần chạy để demo. Xem lỗi bằng `docker compose logs -f backend`; dừng bằng `docker compose down` (không dùng `-v` nếu muốn giữ dữ liệu volume). Chạy các lệnh tại thư mục chứa file `docker-compose.yml`.
+Lệnh trên chỉ khởi động backend production ở cổng 8082 trên máy chủ (Docker ánh xạ vào cổng 8080 của container). Cổng 8081 được dành cho Metro của Expo. Redis được giữ trong profile `scaling` nhưng **chưa được backend sử dụng**, nên không cần chạy để demo. Xem lỗi bằng `docker compose logs -f backend`; dừng bằng `docker compose down` (không dùng `-v` nếu muốn giữ dữ liệu volume). Chạy các lệnh tại thư mục chứa file `docker-compose.yml`.
 
 Nếu không dùng Docker, có thể khởi động backend trực tiếp:
 
@@ -104,7 +104,7 @@ npm run build
 npm run start:prod
 ```
 
-Trong app, mở **Cài đặt** và nhập `http://<IP-LAN-của-máy-chủ>:8081`, sau đó chọn **Lưu và kiểm tra kết nối**. `localhost` trên điện thoại là chính điện thoại, không phải máy tính. Nếu kiểm tra kết nối không đạt, kiểm tra Windows Firewall và bảo đảm backend lắng nghe trên giao diện LAN.
+Trong app, mở **Cài đặt** và nhập `http://<IP-LAN-của-máy-chủ>:8082`, sau đó chọn **Lưu và kiểm tra kết nối**. `localhost` trên điện thoại là chính điện thoại, không phải máy tính. Nếu kiểm tra kết nối không đạt, kiểm tra Windows Firewall và bảo đảm backend lắng nghe trên giao diện LAN.
 
 Docker chỉ chạy backend, không chạy giao diện React Native. Cài APK trên điện thoại như hướng dẫn phía trên. Endpoint `/health` chỉ xác nhận backend đang chạy; cần thử ghép trận bằng hai điện thoại để xác nhận luồng PvP thực tế.
 
