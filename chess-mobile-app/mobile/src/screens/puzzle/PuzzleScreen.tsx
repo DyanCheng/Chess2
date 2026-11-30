@@ -71,7 +71,7 @@ const TitleBar = () => {
       <View style={styles.row}>
         <View style={styles.titleIcon}><Text style={{ fontSize: 18 }}>🧩</Text></View>
         <View>
-          <Text style={styles.pageTitle}>GIẢI ĐỐ MA THUẬT</Text>
+          <Text style={styles.pageTitle}>GIẢI ĐỐ CHIẾN THUẬT</Text>
           <Text style={styles.pageSub}>Rèn Luyện Nhãn Quan Chiến Thuật</Text>
         </View>
       </View>

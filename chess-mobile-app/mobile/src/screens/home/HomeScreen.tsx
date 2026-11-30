@@ -16,7 +16,7 @@ import { AppIcon, AppIconName } from '../../components/common/AppIcon';
 import { CurrencyDisplay } from '../../components/common/CurrencyDisplay';
 import { ThemeToggleButton } from '../../components/common/ThemeToggleButton';
 import { COLORS as DARK_COLORS, LIGHT_COLORS } from '../../constants/arcane-colors';
-import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from '../../constants/theme';
+import { BORDER_RADIUS, FONT_FAMILIES, FONT_SIZES, SPACING } from '../../constants/theme';
 import { BOT_LEVELS } from '../../constants/game';
 import { MainTabParamList, RootStackParamList } from '../../navigation/types';
 import { useArcaneThemeStore } from '../../store/arcaneThemeStore';
@@ -113,7 +113,7 @@ export const HomeScreen: React.FC = () => {
 
         <View style={styles.welcomeRow}>
           <View style={styles.welcomeCopy}>
-            <Text style={styles.welcomeTitle}>Sẵn sàng cho ván tiếp theo, {displayName}?</Text>
+            <Text style={styles.welcomeTitle}>Một ván mới đang chờ, {displayName}.</Text>
             <Text style={styles.welcomeSubtitle}>
               {isGuest ? 'Bạn đang chơi ở chế độ khách.' : `Cấp ${profile.level} · ${profile.rating.toLocaleString('vi-VN')} ELO`}
             </Text>
@@ -247,21 +247,21 @@ const makeStyles = (COLORS: Palette) => StyleSheet.create({
   header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   logo: { width: 34, height: 34, borderRadius: 10 },
-  brandName: { color: COLORS.primary, fontSize: FONT_SIZES.lg, fontWeight: FONT_WEIGHTS.extrabold, letterSpacing: 1.2 },
+  brandName: { color: COLORS.primary, fontFamily: FONT_FAMILIES.semibold, fontSize: FONT_SIZES.md, letterSpacing: 0.4 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   avatar: {
     width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
     backgroundColor: COLORS.surfaceElevated,
   },
-  avatarText: { color: COLORS.textPrimary, fontSize: FONT_SIZES.lg, fontWeight: FONT_WEIGHTS.bold },
+  avatarText: { color: COLORS.textPrimary, fontFamily: FONT_FAMILIES.bold, fontSize: FONT_SIZES.lg },
   welcomeRow: { gap: SPACING.md },
   welcomeCopy: { gap: SPACING.xs },
-  welcomeTitle: { color: COLORS.textPrimary, fontSize: FONT_SIZES.xxl, lineHeight: 29, fontWeight: FONT_WEIGHTS.extrabold },
-  welcomeSubtitle: { color: COLORS.textSecondary, fontSize: FONT_SIZES.md },
+  welcomeTitle: { color: COLORS.textPrimary, fontFamily: FONT_FAMILIES.display, fontSize: 30, lineHeight: 35, letterSpacing: -0.35 },
+  welcomeSubtitle: { color: COLORS.textSecondary, fontFamily: FONT_FAMILIES.body, fontSize: FONT_SIZES.md },
   playSection: { backgroundColor: COLORS.backgroundCard, borderRadius: BORDER_RADIUS.lg, padding: SPACING.lg, gap: SPACING.md },
   playHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { color: COLORS.textPrimary, fontSize: FONT_SIZES.xl, fontWeight: FONT_WEIGHTS.bold },
-  sectionCopy: { color: COLORS.textMuted, fontSize: FONT_SIZES.sm, marginTop: 3 },
+  sectionTitle: { color: COLORS.textPrimary, fontFamily: FONT_FAMILIES.display, fontSize: FONT_SIZES.xxl },
+  sectionCopy: { color: COLORS.textMuted, fontFamily: FONT_FAMILIES.body, fontSize: FONT_SIZES.sm, marginTop: 3 },
   primaryAction: {
     minHeight: 70, borderRadius: BORDER_RADIUS.md, backgroundColor: COLORS.primary,
     paddingHorizontal: SPACING.md, flexDirection: 'row', alignItems: 'center', gap: SPACING.md,
@@ -271,27 +271,27 @@ const makeStyles = (COLORS: Palette) => StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   actionCopy: { flex: 1, minWidth: 0 },
-  primaryTitle: { color: COLORS.backgroundDark, fontSize: FONT_SIZES.lg, fontWeight: FONT_WEIGHTS.extrabold },
-  primarySubtitle: { color: COLORS.backgroundDark, opacity: 0.72, fontSize: FONT_SIZES.sm, marginTop: 3 },
+  primaryTitle: { color: COLORS.backgroundDark, fontFamily: FONT_FAMILIES.bold, fontSize: FONT_SIZES.lg },
+  primarySubtitle: { color: COLORS.backgroundDark, fontFamily: FONT_FAMILIES.body, opacity: 0.72, fontSize: FONT_SIZES.sm, marginTop: 3 },
   secondaryActions: { flexDirection: 'row', gap: SPACING.sm },
   secondaryAction: {
     flex: 1, minHeight: 104, borderRadius: BORDER_RADIUS.md, backgroundColor: COLORS.surface,
     padding: SPACING.md, justifyContent: 'space-between', gap: SPACING.sm,
   },
-  secondaryTitle: { color: COLORS.textPrimary, fontSize: FONT_SIZES.md, fontWeight: FONT_WEIGHTS.bold },
-  secondarySubtitle: { color: COLORS.textMuted, fontSize: FONT_SIZES.xs, lineHeight: 17, marginTop: 2 },
+  secondaryTitle: { color: COLORS.textPrimary, fontFamily: FONT_FAMILIES.semibold, fontSize: FONT_SIZES.md },
+  secondarySubtitle: { color: COLORS.textMuted, fontFamily: FONT_FAMILIES.body, fontSize: FONT_SIZES.xs, lineHeight: 17, marginTop: 2 },
   allModes: {
     minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: SPACING.sm,
   },
-  allModesText: { color: COLORS.primary, fontSize: FONT_SIZES.sm, fontWeight: FONT_WEIGHTS.semibold },
+  allModesText: { color: COLORS.primary, fontFamily: FONT_FAMILIES.semibold, fontSize: FONT_SIZES.sm },
   statsStrip: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surface,
     borderRadius: BORDER_RADIUS.md, paddingVertical: SPACING.md,
   },
   statItem: { flex: 1, alignItems: 'center', gap: 3 },
-  statValue: { color: COLORS.textPrimary, fontSize: FONT_SIZES.lg, fontWeight: FONT_WEIGHTS.bold },
-  statLabel: { color: COLORS.textMuted, fontSize: FONT_SIZES.xs, fontWeight: FONT_WEIGHTS.semibold },
+  statValue: { color: COLORS.textPrimary, fontFamily: FONT_FAMILIES.bold, fontSize: FONT_SIZES.lg },
+  statLabel: { color: COLORS.textMuted, fontFamily: FONT_FAMILIES.semibold, fontSize: FONT_SIZES.xs },
   statDivider: { width: 1, height: 30, backgroundColor: COLORS.border },
   shortcutSection: { gap: SPACING.md },
   shortcutList: { backgroundColor: COLORS.backgroundCard, borderRadius: BORDER_RADIUS.lg, overflow: 'hidden' },
@@ -303,14 +303,14 @@ const makeStyles = (COLORS: Palette) => StyleSheet.create({
     width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
     backgroundColor: COLORS.surface,
   },
-  shortcutTitle: { color: COLORS.textPrimary, fontSize: FONT_SIZES.md, fontWeight: FONT_WEIGHTS.semibold },
-  shortcutDetail: { color: COLORS.textMuted, fontSize: FONT_SIZES.xs, marginTop: 2 },
+  shortcutTitle: { color: COLORS.textPrimary, fontFamily: FONT_FAMILIES.semibold, fontSize: FONT_SIZES.md },
+  shortcutDetail: { color: COLORS.textMuted, fontFamily: FONT_FAMILIES.body, fontSize: FONT_SIZES.xs, marginTop: 2 },
   guestPrompt: {
     minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: SPACING.md,
     padding: SPACING.md, borderRadius: BORDER_RADIUS.md, backgroundColor: COLORS.accent + '14',
   },
-  guestTitle: { color: COLORS.textPrimary, fontSize: FONT_SIZES.md, fontWeight: FONT_WEIGHTS.bold },
-  guestCopy: { color: COLORS.textSecondary, fontSize: FONT_SIZES.xs, marginTop: 2 },
-  muted: { color: COLORS.textMuted, fontSize: FONT_SIZES.md },
+  guestTitle: { color: COLORS.textPrimary, fontFamily: FONT_FAMILIES.semibold, fontSize: FONT_SIZES.md },
+  guestCopy: { color: COLORS.textSecondary, fontFamily: FONT_FAMILIES.body, fontSize: FONT_SIZES.xs, marginTop: 2 },
+  muted: { color: COLORS.textMuted, fontFamily: FONT_FAMILIES.body, fontSize: FONT_SIZES.md },
   pressed: { opacity: 0.72, transform: [{ scale: 0.985 }] },
 });

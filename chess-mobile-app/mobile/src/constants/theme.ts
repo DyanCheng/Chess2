@@ -167,6 +167,14 @@ export const FONT_WEIGHTS = {
   extrabold: '800' as const,
 };
 
+export const FONT_FAMILIES = {
+  body: 'Manrope_400Regular',
+  medium: 'Manrope_500Medium',
+  semibold: 'Manrope_600SemiBold',
+  bold: 'Manrope_700Bold',
+  display: 'Fraunces_700Bold',
+} as const;
+
 export const ANIMATION = {
   fast: 150,
   normal: 300,

@@ -16,7 +16,10 @@
         "projectId": "3ce53bd7-3dc0-453f-9690-1ca887e3c5b4"
       }
     },
-    "owner": "gungn1r"
+    "owner": "gungn1r",
+    "plugins": [
+      "expo-font"
+    ]
   },
   "react-native-google-mobile-ads": {
     "android_app_id": "ca-app-pub-4819499783107876~3276653494",
