@@ -10,6 +10,7 @@ export type MainTabParamList = {
   Puzzle: undefined;
   Ranking: undefined;
   Shop: undefined;
+  Payment: undefined;
   Cards: undefined;
   History: undefined;
   Profile: undefined;

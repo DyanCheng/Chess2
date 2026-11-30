@@ -254,6 +254,13 @@ export const ShopScreen: React.FC = () => {
               disabled={!isAuthenticated}
             />
           )}
+          <GradientButton
+            title="Nạp gem qua SePay / VietQR"
+            onPress={() => navigation.navigate('Payment')}
+            variant="accent"
+            size="small"
+            disabled={!isAuthenticated}
+          />
         </View>
 
         {selectedCategory === 'all' && (

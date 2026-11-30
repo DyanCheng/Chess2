@@ -21,6 +21,7 @@ import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import ModesScreen from '../screens/modes/ModesScreen';
 import PuzzleScreen from '../screens/puzzle/PuzzleScreen';
 import RankingScreen from '../screens/ranking/RankingScreen';
+import { PaymentScreen } from '../screens/payment/PaymentScreen';
 import { BOT_LEVELS } from '../constants/game';
 import { COLORS as ARCANE_COLORS, LIGHT_COLORS } from '../constants/arcane-colors';
 import { LoginScreen } from '../screens/auth/LoginScreen';
@@ -144,6 +145,11 @@ const MainTabs = () => {
       <Tab.Screen name="Puzzle" component={PuzzleScreen} options={{ title: 'Giải đố' }} />
       <Tab.Screen name="Ranking" component={RankingScreen} options={{ title: 'Xếp hạng' }} />
       <Tab.Screen name="Shop" component={ShopScreen} options={{ title: 'Cửa hàng' }} />
+      <Tab.Screen
+        name="Payment"
+        component={PaymentScreen}
+        options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }}
+      />
       <Tab.Screen
         name="Cards"
         component={CardsScreen}

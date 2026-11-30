@@ -148,6 +148,29 @@ export interface IapSyncResponse {
   wallet: WalletResponse;
 }
 
+export interface SepayPackage {
+  id: string;
+  name: string;
+  priceVnd: number;
+  gems: number;
+}
+
+export interface SepayOrder {
+  orderCode: string;
+  packageId: string;
+  amountVnd: number;
+  gems: number;
+  status: 'PENDING' | 'COMPLETED' | 'EXPIRED' | 'FAILED';
+  expiresAt: string;
+  completedAt: string | null;
+  bank?: {
+    code: string;
+    accountNumber: string;
+    accountName: string;
+  };
+  qrUrl?: string;
+}
+
 export interface ShopCatalogItem {
   id: string;
   name: string;
@@ -356,6 +379,18 @@ class ApiService {
 
   async syncIapPurchases() {
     return this.request<IapSyncResponse>('POST', '/iap/sync');
+  }
+
+  async getSepayPackages() {
+    return this.request<{ packages: SepayPackage[] }>('GET', '/sepay/packages');
+  }
+
+  async createSepayOrder(packageId: string) {
+    return this.request<SepayOrder>('POST', '/sepay/orders', { packageId });
+  }
+
+  async getSepayOrder(orderCode: string) {
+    return this.request<SepayOrder>('GET', `/sepay/orders/${encodeURIComponent(orderCode)}`);
   }
 
   // Card endpoints
