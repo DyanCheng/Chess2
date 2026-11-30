@@ -35,7 +35,15 @@ export const RegisterScreen = () => {
     }
     try {
       setLoading(true);
-      await register(email, password, username);
+      const result = await register(email, password, username);
+      if (result.emailConfirmationRequired) {
+        Alert.alert(
+          'Kiểm tra email',
+          'Tài khoản đã được tạo. Hãy mở email xác nhận rồi đăng nhập.',
+          [{ text: 'Đã hiểu', onPress: () => navigation.navigate('Login') }],
+        );
+        return;
+      }
       navigation.navigate('MainTabs', { screen: 'Profile' });
     } catch (err: any) {
       Alert.alert('Lỗi', err.message || 'Đăng ký thất bại');

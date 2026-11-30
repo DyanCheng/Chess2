@@ -15,6 +15,7 @@ export interface AuthSessionResponse {
   user: { id: string; email: string; username: string };
   accessToken: string | null;
   refreshToken: string | null;
+  emailConfirmationRequired?: boolean;
 }
 
 export interface PlayerProfileResponse {

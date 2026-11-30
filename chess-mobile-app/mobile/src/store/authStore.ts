@@ -19,9 +19,13 @@ interface AuthState {
   enterGuestMode: () => void;
   exitGuestMode: () => void;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, username: string) => Promise<void>;
+  register: (email: string, password: string, username: string) => Promise<RegisterResult>;
   logout: () => Promise<void>;
   clearError: () => void;
+}
+
+export interface RegisterResult {
+  emailConfirmationRequired: boolean;
 }
 
 async function saveSession(session: Pick<AuthSessionResponse, 'accessToken' | 'refreshToken'>) {
@@ -114,7 +118,11 @@ export const useAuthStore = create<AuthState>()((set) => ({
     try {
       const response = await apiService.register(email, password, username);
       if (response.error || !response.data) throw new Error(response.error || 'Đăng ký thất bại');
+      if (response.data.emailConfirmationRequired) {
+        return { emailConfirmationRequired: true };
+      }
       set(await saveSession(response.data));
+      return { emailConfirmationRequired: false };
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'Đăng ký thất bại';
       set({ error: message });

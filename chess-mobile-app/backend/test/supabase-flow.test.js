@@ -33,6 +33,22 @@ test('auth registration preserves the Supabase email rate-limit status', async (
   );
 });
 
+test('auth registration reports an unavailable confirmation-email service', async () => {
+  const auth = new AuthService({
+    publicClient: () => ({ auth: {
+      signUp: async () => ({
+        data: { user: null, session: null },
+        error: { message: 'smtp failure', status: 500, code: 'unexpected_failure' },
+      }),
+    } }),
+  });
+  await assert.rejects(
+    () => auth.register('a@example.com', 'password123', 'Alice'),
+    error => error.getStatus() === 503
+      && error.message === 'Dịch vụ gửi email xác nhận chưa sẵn sàng. Vui lòng thử lại sau.',
+  );
+});
+
 test('profile endpoints require a bearer token', () => {
   assert.throws(() => accessTokenFromHeader(undefined));
   assert.equal(accessTokenFromHeader('Bearer token-123'), 'token-123');

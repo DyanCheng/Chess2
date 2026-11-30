@@ -1,6 +1,6 @@
 import {
   BadRequestException, HttpException, HttpStatus, Injectable,
-  InternalServerErrorException, UnauthorizedException,
+  InternalServerErrorException, ServiceUnavailableException, UnauthorizedException,
 } from '@nestjs/common';
 import { SupabaseService } from '../database/supabase.service';
 
@@ -25,6 +25,11 @@ export class AuthService {
         throw new HttpException(
           'Supabase đã đạt giới hạn gửi email. Vui lòng thử lại sau hoặc cấu hình SMTP riêng.',
           HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      if ((error.status ?? 0) >= 500 || code === 'unexpected_failure') {
+        throw new ServiceUnavailableException(
+          'Dịch vụ gửi email xác nhận chưa sẵn sàng. Vui lòng thử lại sau.',
         );
       }
       throw new BadRequestException(error.message);
