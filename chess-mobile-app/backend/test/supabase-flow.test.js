@@ -6,46 +6,50 @@ const { GameService } = require('../dist/game/game.service');
 const { GameStateService } = require('../dist/game/state-machine/game-state.service');
 const { ChessRuleService } = require('../dist/game/rules/chess-rule.service');
 
-test('auth registration uses Supabase Auth and never returns a fake session', async () => {
+test('auth registration creates a confirmed user and returns a real session', async () => {
+  let createdInput;
   const auth = new AuthService({
+    adminClient: () => ({ auth: { admin: {
+      createUser: async input => {
+        createdInput = input;
+        return { data: { user: { id: 'user-1', email: 'a@example.com' } }, error: null };
+      },
+    } } }),
     publicClient: () => ({ auth: {
-      signUp: async () => ({ data: { user: { id: 'user-1', email: 'a@example.com' }, session: null }, error: null }),
+      signInWithPassword: async () => ({
+        data: {
+          user: { id: 'user-1', email: 'a@example.com' },
+          session: { access_token: 'access', refresh_token: 'refresh' },
+        },
+        error: null,
+      }),
     } }),
   });
   const result = await auth.register(' A@Example.com ', 'password123', 'Alice');
-  assert.equal(result.emailConfirmationRequired, true);
-  assert.equal(result.accessToken, null);
+  assert.deepEqual(createdInput, {
+    email: 'a@example.com',
+    password: 'password123',
+    email_confirm: true,
+    user_metadata: { username: 'Alice' },
+  });
+  assert.equal(result.emailConfirmationRequired, false);
+  assert.equal(result.accessToken, 'access');
   assert.equal(result.user.id, 'user-1');
 });
 
-test('auth registration preserves the Supabase email rate-limit status', async () => {
+test('auth registration reports an existing email clearly', async () => {
   const auth = new AuthService({
-    publicClient: () => ({ auth: {
-      signUp: async () => ({
+    adminClient: () => ({ auth: { admin: {
+      createUser: async () => ({
         data: { user: null, session: null },
-        error: { message: 'email rate limit exceeded', status: 429, code: 'over_email_send_rate_limit' },
+        error: { message: 'email exists', status: 422, code: 'email_exists' },
       }),
-    } }),
+    } } }),
   });
   await assert.rejects(
     () => auth.register('a@example.com', 'password123', 'Alice'),
-    error => error.getStatus() === 429,
-  );
-});
-
-test('auth registration reports an unavailable confirmation-email service', async () => {
-  const auth = new AuthService({
-    publicClient: () => ({ auth: {
-      signUp: async () => ({
-        data: { user: null, session: null },
-        error: { message: 'smtp failure', status: 500, code: 'unexpected_failure' },
-      }),
-    } }),
-  });
-  await assert.rejects(
-    () => auth.register('a@example.com', 'password123', 'Alice'),
-    error => error.getStatus() === 503
-      && error.message === 'Dịch vụ gửi email xác nhận chưa sẵn sàng. Vui lòng thử lại sau.',
+    error => error.getStatus() === 400
+      && error.message === 'Email đã được đăng ký. Vui lòng đăng nhập.',
   );
 });
 
