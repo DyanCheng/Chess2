@@ -1,6 +1,6 @@
 import {
-  BadRequestException, HttpException, HttpStatus, Injectable,
-  InternalServerErrorException, ServiceUnavailableException, UnauthorizedException,
+  BadRequestException, Injectable, InternalServerErrorException,
+  ServiceUnavailableException, UnauthorizedException,
 } from '@nestjs/common';
 import { SupabaseService } from '../database/supabase.service';
 
@@ -14,32 +14,36 @@ export class AuthService {
     if (!cleanEmail || !cleanUsername || !password || cleanUsername.length > 40 || password.length < 8) {
       throw new BadRequestException('Cần email, tên 1–40 ký tự và mật khẩu ít nhất 8 ký tự');
     }
-    const { data, error } = await this.supabase.publicClient().auth.signUp({
+    const { data: created, error: createError } = await this.supabase.adminClient().auth.admin.createUser({
       email: cleanEmail,
       password,
-      options: { data: { username: cleanUsername } },
+      email_confirm: true,
+      user_metadata: { username: cleanUsername },
     });
-    if (error) {
-      const code = 'code' in error ? error.code : undefined;
-      if (error.status === 429 || code === 'over_email_send_rate_limit') {
-        throw new HttpException(
-          'Supabase đã đạt giới hạn gửi email. Vui lòng thử lại sau hoặc cấu hình SMTP riêng.',
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
+    if (createError) {
+      const code = 'code' in createError ? createError.code : undefined;
+      if (code === 'email_exists' || code === 'user_already_exists' || createError.status === 422) {
+        throw new BadRequestException('Email đã được đăng ký. Vui lòng đăng nhập.');
       }
-      if ((error.status ?? 0) >= 500 || code === 'unexpected_failure') {
-        throw new ServiceUnavailableException(
-          'Dịch vụ gửi email xác nhận chưa sẵn sàng. Vui lòng thử lại sau.',
-        );
+      if ((createError.status ?? 0) >= 500) {
+        throw new ServiceUnavailableException('Dịch vụ đăng ký tạm thời chưa sẵn sàng.');
       }
-      throw new BadRequestException(error.message);
+      throw new BadRequestException(createError.message);
     }
-    if (!data.user) throw new InternalServerErrorException('Không tạo được tài khoản');
+    if (!created.user) throw new InternalServerErrorException('Không tạo được tài khoản');
+
+    const { data: signedIn, error: signInError } = await this.supabase.publicClient()
+      .auth.signInWithPassword({ email: cleanEmail, password });
+    if (signInError || !signedIn.session || !signedIn.user) {
+      throw new InternalServerErrorException(
+        'Tài khoản đã được tạo nhưng chưa thể bắt đầu phiên đăng nhập.',
+      );
+    }
     return {
-      user: { id: data.user.id, email: data.user.email, username: cleanUsername },
-      accessToken: data.session?.access_token ?? null,
-      refreshToken: data.session?.refresh_token ?? null,
-      emailConfirmationRequired: !data.session,
+      user: { id: signedIn.user.id, email: signedIn.user.email, username: cleanUsername },
+      accessToken: signedIn.session.access_token,
+      refreshToken: signedIn.session.refresh_token,
+      emailConfirmationRequired: false,
     };
   }
 
