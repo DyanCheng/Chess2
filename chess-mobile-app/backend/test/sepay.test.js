@@ -122,6 +122,41 @@ test('SePay webhook verifies HMAC and completes one server-priced order', async 
   assert.equal(rpcCalls[0].input.p_transaction_id, 92704);
 });
 
+test('SePay dashboard test payload is accepted without writing to Supabase', async t => {
+  withSepayEnv(t);
+  let databaseTouched = false;
+  const supabase = {
+    adminClient: () => {
+      databaseTouched = true;
+      throw new Error('dashboard test must not access the database');
+    },
+  };
+  const service = new SepayService(supabase);
+  const payload = {
+    id: 0,
+    gateway: 'MBBank',
+    transactionDate: '2026-11-30 13:40:00',
+    accountNumber: '0123456789',
+    code: null,
+    content: 'SePay webhook test',
+    transferType: 'in',
+    transferAmount: 10000,
+    referenceCode: 'TEST',
+  };
+  const rawBody = Buffer.from(JSON.stringify(payload));
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const signature = `sha256=${createHmac('sha256', process.env.SEPAY_WEBHOOK_SECRET)
+    .update(`${timestamp}.`)
+    .update(rawBody)
+    .digest('hex')}`;
+
+  assert.deepEqual(await service.handleWebhook(payload, rawBody, signature, timestamp), {
+    success: true,
+    test: true,
+  });
+  assert.equal(databaseTouched, false);
+});
+
 test('SePay webhook rejects a forged signature before touching Supabase', async t => {
   withSepayEnv(t);
   let touched = false;

@@ -128,6 +128,9 @@ export class SepayService {
     this.assertPaymentConfiguration();
 
     if (payload.transferType !== 'in') return { success: true, ignored: true };
+    // SePay's dashboard sends a signed payload with id=0 for "Gửi thử".
+    // Treat it as a dry run and never write it to the payment ledger.
+    if (payload.id === 0) return { success: true, test: true };
     if (!Number.isSafeInteger(payload.id) || payload.id <= 0) {
       throw new BadRequestException('SePay transaction id không hợp lệ');
     }
