@@ -15,7 +15,7 @@ export const SEPAY_PACKAGES = [
   { id: 'gem_pkg_50k', name: 'Hòm Kim Cương', priceVnd: 50_000, gems: 410 },
   { id: 'gem_pkg_100k', name: 'Rương Kim Cương', priceVnd: 100_000, gems: 980 },
   { id: 'gem_pkg_200k', name: 'Kho Báu Hoàng Gia', priceVnd: 200_000, gems: 2_600 },
-  { id: 'gem_pkg_500k', name: 'Đại Gia Ma Pháp', priceVnd: 500_000, gems: 7_500 },
+  { id: 'gem_pkg_500k', name: 'Đại Hộp Kim Cương', priceVnd: 500_000, gems: 7_500 },
 ] as const;
 
 export interface SepayWebhookPayload {
@@ -54,6 +54,16 @@ export class SepayService {
 
   listPackages() {
     return SEPAY_PACKAGES.map(item => ({ ...item }));
+  }
+
+  configurationStatus() {
+    const bankConfigured = Boolean(this.bankCode && this.accountNumber);
+    const webhookSecretConfigured = Boolean(this.webhookSecret);
+    return {
+      ready: bankConfigured && webhookSecretConfigured,
+      bankConfigured,
+      webhookSecretConfigured,
+    };
   }
 
   async createOrder(userId: string, packageId: string) {
@@ -181,9 +191,9 @@ export class SepayService {
   }
 
   private assertPaymentConfiguration() {
-    if (!this.bankCode || !this.accountNumber || !this.accountName) {
+    if (!this.bankCode || !this.accountNumber) {
       throw new ServiceUnavailableException(
-        'Backend chưa cấu hình SEPAY_BANK_CODE, SEPAY_ACCOUNT_NUMBER và SEPAY_ACCOUNT_NAME',
+        'Backend chưa cấu hình SEPAY_BANK_CODE và SEPAY_ACCOUNT_NUMBER',
       );
     }
   }
@@ -199,7 +209,9 @@ export class SepayService {
   private extractOrderCode(code?: string | null, content?: string) {
     const candidates = [code, content];
     for (const candidate of candidates) {
-      const match = String(candidate || '').toUpperCase().match(/(?:^|\s)(ARC[0-9A-F]{12})(?:\s|$)/);
+      const match = String(candidate || '')
+        .toUpperCase()
+        .match(/(?:^|[^A-Z0-9])(ARC[0-9A-F]{12})(?![A-Z0-9])/);
       if (match) return match[1];
     }
     return null;
@@ -223,9 +235,15 @@ export class SepayService {
       response.bank = {
         code: this.bankCode,
         accountNumber: this.accountNumber,
-        accountName: this.accountName,
+        ...(this.accountName ? { accountName: this.accountName } : {}),
       };
-      response.qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(this.bankCode!)}-${encodeURIComponent(this.accountNumber!)}-compact2.png?amount=${order.amount_vnd}&addInfo=${encodeURIComponent(order.order_code)}&accountName=${encodeURIComponent(this.accountName!)}`;
+      const qr = new URLSearchParams({
+        acc: this.accountNumber!,
+        bank: this.bankCode!,
+        amount: String(order.amount_vnd),
+        des: order.order_code,
+      });
+      response.qrUrl = `https://vietqr.app/img?${qr.toString()}`;
     }
     return response;
   }

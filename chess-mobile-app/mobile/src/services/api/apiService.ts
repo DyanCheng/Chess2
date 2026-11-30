@@ -166,7 +166,7 @@ export interface SepayOrder {
   bank?: {
     code: string;
     accountNumber: string;
-    accountName: string;
+    accountName?: string;
   };
   qrUrl?: string;
 }
