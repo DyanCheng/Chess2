@@ -21,6 +21,7 @@ import { RoomsModule } from './rooms/rooms.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { RankModule } from './rank/rank.module';
 import { PuzzlesModule } from './puzzles/puzzles.module';
+import { SepayModule } from './sepay/sepay.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { PuzzlesModule } from './puzzles/puzzles.module';
     CatalogModule,
     RankModule,
     PuzzlesModule,
+    SepayModule,
     BotModule,
     GameModule,
     MatchmakingModule,
