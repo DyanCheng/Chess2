@@ -29,6 +29,7 @@ import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { useAuthStore } from '../store/authStore';
 import { useArcaneThemeStore } from '../store/arcaneThemeStore';
 import { AppIcon, AppIconName } from '../components/common/AppIcon';
+import { FONT_FAMILIES } from '../constants/theme';
 
 import { RootStackParamList, MainTabParamList } from './types';
 
@@ -131,7 +132,7 @@ const MainTabs = () => {
           paddingTop: 7,
         },
         tabBarHideOnKeyboard: true,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontFamily: FONT_FAMILIES.semibold, fontSize: 11 },
         tabBarActiveTintColor: tabColors.tabBarActive,
         tabBarInactiveTintColor: tabColors.tabBarInactive,
         tabBarIcon: ({ color }) => {
