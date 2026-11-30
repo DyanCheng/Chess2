@@ -17,11 +17,6 @@ export type MainTabParamList = {
   Settings: undefined;
 };
 
-export type AuthStackParamList = {
-  Login: undefined;
-  Register: undefined;
-};
-
 export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   Login: undefined;

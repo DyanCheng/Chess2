@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { NavigationContainer, NavigationProp, useNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { ActivityIndicator, Alert, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 
 // Import Screens
 import { HomeScreen } from '../screens/home/HomeScreen';
@@ -28,11 +28,19 @@ import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { useAuthStore } from '../store/authStore';
 import { useArcaneThemeStore } from '../store/arcaneThemeStore';
+import { AppIcon, AppIconName } from '../components/common/AppIcon';
 
 import { RootStackParamList, MainTabParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
+
+const TAB_ICONS: Partial<Record<keyof MainTabParamList, AppIconName>> = {
+  Home: 'home',
+  Modes: 'swords',
+  Puzzle: 'puzzle',
+  Shop: 'shop',
+};
 
 const navigateArcane = (
   navigation: NavigationProp<RootStackParamList>,
@@ -118,36 +126,32 @@ const MainTabs = () => {
         tabBarStyle: {
           backgroundColor: tabColors.tabBarBg,
           borderTopColor: tabColors.border,
-          height: 60,
-          paddingBottom: 8,
+          height: 66,
+          paddingBottom: 9,
+          paddingTop: 7,
         },
+        tabBarHideOnKeyboard: true,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         tabBarActiveTintColor: tabColors.tabBarActive,
         tabBarInactiveTintColor: tabColors.tabBarInactive,
         tabBarIcon: ({ color }) => {
-          let icon = '';
-          switch (route.name) {
-            case 'Home': icon = '🏠'; break;
-            case 'Modes': icon = '⚔️'; break;
-            case 'Puzzle': icon = '🧩'; break;
-            case 'Ranking': icon = '🏅'; break;
-            case 'Shop': icon = '🛍️'; break;
-            case 'Cards': icon = '🃏'; break;
-            case 'History': icon = '📜'; break;
-            case 'Profile': icon = '👤'; break;
-            case 'Settings': icon = '⚙️'; break;
-          }
-          return <Text style={{ fontSize: 20, color }}>{icon}</Text>;
+          const icon = TAB_ICONS[route.name] ?? 'home';
+          return <AppIcon name={icon} size={21} color={color} strokeWidth={2} />;
         },
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Trang chủ' }} />
-      <Tab.Screen name="Modes" component={ArcaneModesRoute} options={{ title: 'Chế độ' }} />
+      <Tab.Screen name="Modes" component={ArcaneModesRoute} options={{ title: 'Chơi' }} />
       <Tab.Screen name="Puzzle" component={PuzzleScreen} options={{ title: 'Giải đố' }} />
-      <Tab.Screen name="Ranking" component={RankingScreen} options={{ title: 'Xếp hạng' }} />
       <Tab.Screen name="Shop" component={ShopScreen} options={{ title: 'Cửa hàng' }} />
       <Tab.Screen
         name="Payment"
         component={PaymentScreen}
+        options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }}
+      />
+      <Tab.Screen
+        name="Ranking"
+        component={RankingScreen}
         options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }}
       />
       <Tab.Screen

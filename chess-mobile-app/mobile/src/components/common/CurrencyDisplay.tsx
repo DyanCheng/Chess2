@@ -7,6 +7,7 @@ import { View, Text, StyleSheet, Animated } from 'react-native';
 import { SPACING, BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS } from '../../constants/theme';
 import { COLORS as DARK_COLORS, LIGHT_COLORS } from '../../constants/arcane-colors';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { AppIcon } from './AppIcon';
 
 interface CurrencyDisplayProps {
   gold: number;
@@ -52,7 +53,7 @@ export const CurrencyDisplay: React.FC<CurrencyDisplayProps> = ({
     <View style={[styles.container, compact && styles.containerCompact]}>
       {/* Gold */}
       <Animated.View style={[styles.currencyItem, { transform: [{ scale: goldPulse }] }]}>
-        <Text style={styles.goldIcon}>🪙</Text>
+        <AppIcon name="coin" size={16} color={isDark ? '#FCD34D' : '#A16207'} />
         <Text style={styles.goldText}>{formatCurrency(gold)}</Text>
       </Animated.View>
 
@@ -60,7 +61,7 @@ export const CurrencyDisplay: React.FC<CurrencyDisplayProps> = ({
 
       {/* Gems */}
       <Animated.View style={[styles.currencyItem, { transform: [{ scale: gemPulse }] }]}>
-        <Text style={styles.gemIcon}>💎</Text>
+        <AppIcon name="gem" size={16} color={isDark ? '#C084FC' : '#7E22CE'} />
         <Text style={styles.gemText}>{formatCurrency(gems)}</Text>
       </Animated.View>
     </View>
@@ -87,12 +88,6 @@ const makeStyles = (COLORS: typeof DARK_COLORS, isDark: boolean) => StyleSheet.c
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.xs,
-  },
-  goldIcon: {
-    fontSize: 14,
-  },
-  gemIcon: {
-    fontSize: 14,
   },
   goldText: {
     color: isDark ? '#FCD34D' : '#A16207',
