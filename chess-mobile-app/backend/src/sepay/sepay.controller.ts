@@ -30,6 +30,11 @@ export class SepayController {
     return { packages: this.sepay.listPackages() };
   }
 
+  @Get('health')
+  health() {
+    return this.sepay.configurationStatus();
+  }
+
   @Post('orders')
   async createOrder(
     @Headers('authorization') authorization: string,

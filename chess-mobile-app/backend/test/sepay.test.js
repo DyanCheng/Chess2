@@ -53,6 +53,30 @@ test('SePay order price and gems come only from the backend package catalog', as
   assert.equal(result.amountVnd, 50000);
   assert.equal(result.gems, 410);
   assert.equal('apiKey' in result, false);
+  assert.match(result.qrUrl, /^https:\/\/vietqr\.app\/img\?/);
+  assert.match(result.qrUrl, /des=ARC0123456789AB/);
+});
+
+test('SePay can create a VietQR order without an account display name', async t => {
+  withSepayEnv(t);
+  delete process.env.SEPAY_ACCOUNT_NAME;
+  const row = {
+    order_code: 'ARC0123456789AB', package_id: 'gem_pkg_10k', amount_vnd: 10000,
+    gems: 50, status: 'PENDING', expires_at: '2026-11-30T01:00:00.000Z', completed_at: null,
+  };
+  const supabase = {
+    adminClient: () => ({
+      from: () => ({
+        insert: () => ({ select: () => ({ single: async () => ({ data: row, error: null }) }) }),
+      }),
+    }),
+  };
+  const service = new SepayService(supabase);
+  assert.deepEqual(service.configurationStatus(), {
+    ready: true, bankConfigured: true, webhookSecretConfigured: true,
+  });
+  const result = await service.createOrder('11111111-1111-4111-8111-111111111111', 'gem_pkg_10k');
+  assert.equal(result.bank.accountName, undefined);
 });
 
 test('SePay webhook verifies HMAC and completes one server-priced order', async t => {
@@ -78,7 +102,7 @@ test('SePay webhook verifies HMAC and completes one server-priced order', async 
     transactionDate: '2026-11-30 07:30:00',
     accountNumber: '0123456789',
     code: 'ARC0123456789AB',
-    content: 'ARC0123456789AB chuyen tien',
+    content: 'Thanh toan (ARC0123456789AB).',
     transferType: 'in',
     transferAmount: 50000,
     referenceCode: 'FT24012345678',

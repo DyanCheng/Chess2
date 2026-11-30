@@ -53,7 +53,7 @@ Sau khi mua, app gọi `POST /iap/sync`; nút **Đồng bộ giao dịch** có t
 Luồng SePay dùng đơn hàng do backend tạo và định giá; mobile không nhận API key, không gửi số gem cần cộng và không tự thay đổi số dư. Webhook được xác minh bằng HMAC-SHA256 trên raw body, kiểm tra timestamp tối đa 5 phút, đúng tài khoản nhận, đúng mã đơn và đúng số tiền. Supabase khóa đơn hàng trong RPC `complete_sepay_order`, khử trùng theo `id` giao dịch SePay và cộng gem nguyên tử đúng một lần.
 
 1. Review rồi áp dụng migration `supabase/migrations/20261130003950_create_secure_sepay_orders.sql` lên Supabase dùng cho môi trường cần triển khai.
-2. Trên backend/Render, cấu hình `SEPAY_BANK_CODE`, `SEPAY_ACCOUNT_NUMBER`, `SEPAY_ACCOUNT_NAME` và `SEPAY_WEBHOOK_SECRET`. Không đặt các giá trị này trong mobile hay biến `EXPO_PUBLIC_*`.
+2. Trên backend/Render, cấu hình `SEPAY_BANK_CODE`, `SEPAY_ACCOUNT_NUMBER` và `SEPAY_WEBHOOK_SECRET`. `SEPAY_ACCOUNT_NAME` chỉ dùng để hiển thị và có thể bỏ trống. Không đặt các giá trị này trong mobile hay biến `EXPO_PUBLIC_*`.
 3. Trên SePay, tạo webhook đến `https://<backend>/sepay/webhook`, chọn giao dịch tiền vào và **HMAC-SHA256**, rồi nhập cùng secret với `SEPAY_WEBHOOK_SECRET`. Nên bật chỉ gửi giao dịch có mã thanh toán và lọc prefix `ARC`.
 4. Người dùng đăng nhập, mở **Cửa hàng → Nạp gem qua SePay / VietQR**, tạo đơn và chuyển đúng số tiền với nguyên nội dung `ARC...`. App tự kiểm tra trạng thái mỗi 5 giây và tải lại số dư từ backend sau khi hoàn tất.
 

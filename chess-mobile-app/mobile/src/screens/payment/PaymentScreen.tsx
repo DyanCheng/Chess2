@@ -144,7 +144,7 @@ export const PaymentScreen: React.FC<Props> = ({ navigation }) => {
               <>
                 <Text style={styles.label}>Tài khoản nhận</Text>
                 <Text selectable style={styles.value}>{order.bank.code} · {order.bank.accountNumber}</Text>
-                <Text style={styles.secondary}>{order.bank.accountName}</Text>
+                {order.bank.accountName && <Text style={styles.secondary}>{order.bank.accountName}</Text>}
               </>
             )}
             <Text style={styles.secondary}>Hết hạn: {new Date(order.expiresAt).toLocaleString('vi-VN')}</Text>
