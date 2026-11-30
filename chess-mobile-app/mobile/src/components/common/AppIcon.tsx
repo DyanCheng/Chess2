@@ -1,11 +1,12 @@
 import React from 'react';
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 export type AppIconName =
   | 'sun' | 'moon' | 'home' | 'modes' | 'puzzle' | 'trophy' | 'shop' | 'cards'
   | 'history' | 'profile' | 'settings' | 'swords' | 'people' | 'bot' | 'search'
   | 'close' | 'check' | 'clock' | 'rotate' | 'draw' | 'resign' | 'back' | 'crown'
-  | 'sparkles' | 'plus' | 'shield' | 'chart' | 'logout' | 'chevron' | 'wifi' | 'heart';
+  | 'sparkles' | 'plus' | 'shield' | 'chart' | 'logout' | 'chevron' | 'wifi' | 'heart'
+  | 'coin' | 'gem';
 
 type Props = { name: AppIconName; size?: number; color?: string; strokeWidth?: number };
 
@@ -44,6 +45,8 @@ export const AppIcon: React.FC<Props> = ({ name, size = 22, color = '#FFB347', s
     case 'chevron': shape = <Path d="m9 18 6-6-6-6" {...common} />; break;
     case 'wifi': shape = <><Path d="M3 9a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0m-9 3a4 4 0 0 1 6 0" {...common} /><Circle cx="12" cy="19" r="1" fill={color} stroke="none" /></>; break;
     case 'heart': shape = <Path d="M20.8 8.8c0 4.5-8.8 10-8.8 10s-8.8-5.5-8.8-10A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z" {...common} />; break;
+    case 'coin': shape = <><Circle cx="12" cy="12" r="9" {...common} /><Circle cx="12" cy="12" r="5.5" {...common} /><Path d="M9.5 10.2c0-1.1 1-1.8 2.5-1.8s2.5.7 2.5 1.8c0 2.8-5 1-5 3.6 0 1.1 1 1.8 2.5 1.8s2.5-.7 2.5-1.8M12 6.8v2m0 6.4v2" {...common} /></>; break;
+    case 'gem': shape = <><Path d="m4 9 3-5h10l3 5-8 11L4 9Z" {...common} /><Path d="M4 9h16M7 4l5 16 5-16M8.5 9 12 4l3.5 5" {...common} /></>; break;
     default: shape = <><Path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" {...common} /><Circle cx="19" cy="19" r="2" {...common} /></>;
   }
   return <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityRole="image">{shape}</Svg>;

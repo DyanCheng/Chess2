@@ -1,131 +1,177 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, StyleSheet, Switch, ScrollView } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { GradientButton } from '../../components/common/GradientButton';
-import { serverConfig } from '../../services/serverConfig';
-import { useAuthStore } from '../../store/authStore';
-import { useAppTheme } from '../../hooks/useAppTheme';
+import { useNavigation } from '@react-navigation/native';
+import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import { AppIcon } from '../../components/common/AppIcon';
 import { ThemeToggleButton } from '../../components/common/ThemeToggleButton';
+import { COLORS as DARK_COLORS, LIGHT_COLORS } from '../../constants/arcane-colors';
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from '../../constants/theme';
+import { MainTabParamList } from '../../navigation/types';
+import { serverConfig } from '../../services/serverConfig';
+import { useArcaneThemeStore } from '../../store/arcaneThemeStore';
+import { useAuthStore } from '../../store/authStore';
 
-export const SettingsScreen = () => {
-  const { legacyColors: COLORS } = useAppTheme();
-  const styles = useMemo(() => makeStyles(COLORS), [COLORS]);
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+type SettingsNavigation = BottomTabNavigationProp<MainTabParamList, 'Settings'>;
+type ConnectionState = 'idle' | 'checking' | 'success' | 'error';
+
+export const SettingsScreen: React.FC = () => {
+  const navigation = useNavigation<SettingsNavigation>();
+  const isDark = useArcaneThemeStore(state => state.isDark);
+  const colors = isDark ? DARK_COLORS : LIGHT_COLORS;
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [serverUrl, setServerUrl] = useState('');
-  const [serverStatus, setServerStatus] = useState('Chơi với bot không cần máy chủ.');
-  const [databaseStatus, setDatabaseStatus] = useState('');
+  const [connectionState, setConnectionState] = useState<ConnectionState>('idle');
+  const [message, setMessage] = useState('Chỉ thay đổi địa chỉ này khi chạy backend trong mạng LAN hoặc môi trường riêng.');
 
   useEffect(() => {
-    serverConfig.getUrl().then(setServerUrl).catch(() => setServerStatus('Không đọc được cấu hình máy chủ.'));
+    serverConfig.getUrl()
+      .then(setServerUrl)
+      .catch(() => {
+        setConnectionState('error');
+        setMessage('Không đọc được cấu hình máy chủ đã lưu.');
+      });
   }, []);
 
-  const saveServer = async () => {
+  const saveAndCheck = async () => {
+    setConnectionState('checking');
+    setMessage('Đang kiểm tra kết nối…');
     try {
       await serverConfig.setUrl(serverUrl);
       const url = await serverConfig.getUrl();
       if (!url) {
-        setServerStatus('Đã tắt máy chủ online. Bạn vẫn có thể chơi với bot.');
+        setConnectionState('idle');
+        setMessage('Đã tắt máy chủ online. Chế độ chơi với máy vẫn hoạt động.');
         return;
       }
       const response = await fetch(`${url}/health`);
-      setServerStatus(response.ok ? 'Đã kết nối máy chủ. Có thể tìm trận PvP.' : `Máy chủ trả về HTTP ${response.status}.`);
-      if (response.ok) await useAuthStore.getState().hydrate();
+      if (!response.ok) throw new Error(`Máy chủ trả về HTTP ${response.status}.`);
+      setConnectionState('success');
+      setMessage('Kết nối thành công. PvP và đồng bộ tài khoản đã sẵn sàng.');
+      await useAuthStore.getState().hydrate();
     } catch (reason) {
-      setServerStatus(reason instanceof Error ? reason.message : 'Không kết nối được máy chủ.');
+      setConnectionState('error');
+      setMessage(reason instanceof Error ? reason.message : 'Không kết nối được máy chủ.');
     }
   };
 
-  const checkDatabase = async () => {
-    try {
-      const url = await serverConfig.getUrl();
-      if (!url) {
-        setDatabaseStatus('Lưu địa chỉ backend trước khi kiểm tra Supabase.');
-        return;
-      }
-      const response = await fetch(`${url}/health/database`);
-      setDatabaseStatus(response.ok ? 'Backend đã kết nối Supabase.' : 'Supabase chưa sẵn sàng trên backend.');
-    } catch {
-      setDatabaseStatus('Không liên lạc được backend để kiểm tra Supabase.');
-    }
-  };
+  const statusColor = connectionState === 'success'
+    ? colors.accentGreen
+    : connectionState === 'error' ? colors.accentRed : colors.textMuted;
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <View style={styles.header}><Text style={styles.title}>Cài Đặt</Text><ThemeToggleButton /></View>
-      <Text style={styles.settingLabel}>Máy chủ PvP trên cùng mạng Wi-Fi</Text>
-      <TextInput style={styles.input} value={serverUrl} onChangeText={setServerUrl}
-        placeholder="http://192.168.1.10:8082" placeholderTextColor={COLORS.textMuted}
-        autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-      <GradientButton title="Lưu và kiểm tra kết nối" onPress={saveServer} size="small" />
-      <Text style={styles.hint}>{serverStatus}</Text>
-      <GradientButton title="Kiểm tra Supabase" onPress={() => { void checkDatabase(); }} size="small" />
-      {!!databaseStatus && <Text style={styles.hint}>{databaseStatus}</Text>}
-      
-      <View style={styles.settingItem}>
-        <Text style={styles.settingLabel}>Âm thanh</Text>
-        <Switch
-          value={soundEnabled}
-          onValueChange={setSoundEnabled}
-          trackColor={{ false: COLORS.surfaceBorder, true: COLORS.primary }}
-          thumbColor={'white'}
-        />
-      </View>
-      
-      <View style={styles.settingItem}>
-        <Text style={styles.settingLabel}>Thông báo</Text>
-        <Switch
-          value={notificationsEnabled}
-          onValueChange={setNotificationsEnabled}
-          trackColor={{ false: COLORS.surfaceBorder, true: COLORS.primary }}
-          thumbColor={'white'}
-        />
-      </View>
-      
-      <View style={styles.versionContainer}>
-        <Text style={styles.versionText}>Phiên bản 1.0.0</Text>
-      </View>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.header}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quay về trang chủ"
+            onPress={() => navigation.navigate('Home')}
+            style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+          >
+            <AppIcon name="back" size={22} color={colors.textPrimary} />
+          </Pressable>
+          <Text style={styles.title}>Cài đặt</Text>
+          <ThemeToggleButton />
+        </View>
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeading}>
+            <AppIcon name="wifi" size={23} color={colors.primary} />
+            <View style={styles.headingCopy}>
+              <Text style={styles.sectionTitle}>Máy chủ trò chơi</Text>
+              <Text style={styles.sectionDescription}>Dùng cho đăng nhập, PvP và dữ liệu Supabase.</Text>
+            </View>
+          </View>
+
+          <Text style={styles.label}>Địa chỉ backend</Text>
+          <TextInput
+            accessibilityLabel="Địa chỉ backend"
+            style={styles.input}
+            value={serverUrl}
+            onChangeText={setServerUrl}
+            placeholder="https://arcane-chess-backend-preview.onrender.com"
+            placeholderTextColor={colors.textMuted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+          />
+
+          <View style={styles.statusRow}>
+            {connectionState === 'checking' ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+            )}
+            <Text style={[styles.statusText, connectionState === 'error' && styles.errorText]}>{message}</Text>
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: connectionState === 'checking' }}
+            disabled={connectionState === 'checking'}
+            onPress={() => { void saveAndCheck(); }}
+            style={({ pressed }) => [styles.saveButton, pressed && styles.pressed, connectionState === 'checking' && styles.disabled]}
+          >
+            <Text style={styles.saveButtonText}>Lưu và kiểm tra</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.infoRow}>
+          <AppIcon name="shield" size={20} color={colors.accent} />
+          <Text style={styles.infoText}>
+            Secret Supabase và SePay chỉ nằm trên backend; ứng dụng không lưu các khóa đặc quyền.
+          </Text>
+        </View>
+
+        <Text style={styles.version}>Arcane Chess · Phiên bản 1.0.0</Text>
       </ScrollView>
     </SafeAreaView>
   );
 };
 
-const makeStyles = (COLORS: ReturnType<typeof useAppTheme>["legacyColors"]) => StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: COLORS.bgDark },
-  container: { flexGrow: 1, padding: 20, paddingTop: 20, gap: 8 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: COLORS.textPrimary,
-    marginBottom: 30,
+const makeStyles = (COLORS: typeof DARK_COLORS) => StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  content: { flexGrow: 1, padding: SPACING.lg, paddingBottom: SPACING.xxxl, gap: SPACING.xxl },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  iconButton: {
+    width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.backgroundCard,
+    alignItems: 'center', justifyContent: 'center',
   },
-  settingItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: COLORS.bgCard,
-    padding: 15,
-    borderRadius: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
+  title: { color: COLORS.textPrimary, fontSize: FONT_SIZES.xxl, fontWeight: FONT_WEIGHTS.extrabold },
+  section: { backgroundColor: COLORS.backgroundCard, borderRadius: BORDER_RADIUS.lg, padding: SPACING.lg, gap: SPACING.md },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.xs },
+  headingCopy: { flex: 1, gap: 3 },
+  sectionTitle: { color: COLORS.textPrimary, fontSize: FONT_SIZES.lg, fontWeight: FONT_WEIGHTS.bold },
+  sectionDescription: { color: COLORS.textMuted, fontSize: FONT_SIZES.sm, lineHeight: 19 },
+  label: { color: COLORS.textSecondary, fontSize: FONT_SIZES.sm, fontWeight: FONT_WEIGHTS.semibold },
+  input: {
+    minHeight: 50, backgroundColor: COLORS.surface, color: COLORS.textPrimary,
+    borderRadius: BORDER_RADIUS.md, paddingHorizontal: SPACING.md, fontSize: FONT_SIZES.md,
   },
-  settingLabel: {
-    color: COLORS.textPrimary,
-    fontSize: 16,
+  statusRow: { minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  statusText: { flex: 1, color: COLORS.textSecondary, fontSize: FONT_SIZES.sm, lineHeight: 19 },
+  errorText: { color: COLORS.accentRed },
+  saveButton: {
+    minHeight: 50, borderRadius: BORDER_RADIUS.md, backgroundColor: COLORS.primary,
+    alignItems: 'center', justifyContent: 'center',
   },
-  input: { backgroundColor: COLORS.bgCard, color: COLORS.textPrimary, borderWidth: 1,
-    borderColor: COLORS.surfaceBorder, borderRadius: 10, padding: 12, marginBottom: 12 },
-  hint: { color: COLORS.textMuted, marginVertical: 14 },
-  versionContainer: {
-    marginTop: 'auto',
-    alignItems: 'center',
-    paddingBottom: 20,
+  saveButtonText: { color: COLORS.backgroundDark, fontSize: FONT_SIZES.md, fontWeight: FONT_WEIGHTS.extrabold },
+  disabled: { opacity: 0.55 },
+  infoRow: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md,
+    padding: SPACING.md, borderRadius: BORDER_RADIUS.md, backgroundColor: COLORS.accent + '12',
   },
-  versionText: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-  }
+  infoText: { flex: 1, color: COLORS.textSecondary, fontSize: FONT_SIZES.sm, lineHeight: 20 },
+  version: { marginTop: 'auto', textAlign: 'center', color: COLORS.textMuted, fontSize: FONT_SIZES.xs },
+  pressed: { opacity: 0.72, transform: [{ scale: 0.985 }] },
 });
