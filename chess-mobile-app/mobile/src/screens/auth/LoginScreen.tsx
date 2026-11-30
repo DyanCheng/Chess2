@@ -126,7 +126,16 @@ export const LoginScreen: React.FC = () => {
       }
 
       try {
-        await register(trimmedEmail, password, username.trim());
+        const result = await register(trimmedEmail, password, username.trim());
+        if (result.emailConfirmationRequired) {
+          setPassword('');
+          setConfirmPassword('');
+          setActiveTab('login');
+          Alert.alert(
+            'Kiểm tra email',
+            'Tài khoản đã được tạo. Hãy mở email xác nhận rồi quay lại đăng nhập.',
+          );
+        }
       } catch (error) {
         setFormError(error instanceof Error ? error.message : 'Đăng ký thất bại.');
       }
