@@ -1,5 +1,7 @@
 const mockListeners: Record<string, (() => void) | undefined> = {};
 const mockInitialize = jest.fn().mockResolvedValue(undefined);
+const mockRequestInfoUpdate = jest.fn().mockResolvedValue({ canRequestAds: true });
+const mockLoadConsentForm = jest.fn().mockResolvedValue({ canRequestAds: true });
 const mockShow = jest.fn().mockResolvedValue(undefined);
 const mockLoad = jest.fn();
 const mockCreateForAdRequest = jest.fn(() => ({
@@ -14,6 +16,10 @@ const mockCreateForAdRequest = jest.fn(() => ({
 jest.mock('react-native-google-mobile-ads', () => ({
   __esModule: true,
   default: jest.fn(() => ({ initialize: mockInitialize })),
+  AdsConsent: {
+    requestInfoUpdate: mockRequestInfoUpdate,
+    loadAndShowConsentFormIfRequired: mockLoadConsentForm,
+  },
   InterstitialAd: { createForAdRequest: mockCreateForAdRequest },
   AdEventType: { LOADED: 'loaded', CLOSED: 'closed', ERROR: 'error' },
   TestIds: { INTERSTITIAL: 'test-interstitial' },
@@ -30,6 +36,8 @@ test('preloads one interstitial and shows it once per match', async () => {
   const service = new AdMobService();
 
   await service.initialize();
+  expect(mockRequestInfoUpdate).toHaveBeenCalledTimes(1);
+  expect(mockLoadConsentForm).toHaveBeenCalledTimes(1);
   expect(mockInitialize).toHaveBeenCalledTimes(1);
   expect(mockCreateForAdRequest).toHaveBeenCalledWith('test-interstitial', {
     requestNonPersonalizedAdsOnly: true,
@@ -40,4 +48,14 @@ test('preloads one interstitial and shows it once per match', async () => {
   await expect(service.showAfterMatch('match-1')).resolves.toBe(true);
   await expect(service.showAfterMatch('match-1')).resolves.toBe(false);
   expect(mockShow).toHaveBeenCalledTimes(1);
+});
+
+test('does not initialize or request ads before consent permits it', async () => {
+  mockLoadConsentForm.mockResolvedValueOnce({ canRequestAds: false });
+  const service = new AdMobService();
+
+  await service.initialize();
+
+  expect(mockInitialize).not.toHaveBeenCalled();
+  expect(mockCreateForAdRequest).not.toHaveBeenCalled();
 });

@@ -31,10 +31,15 @@ export class AdMobService {
     const ads = getAdsModule();
     if (!ads) return;
     try {
+      await ads.AdsConsent.requestInfoUpdate();
+      const consent = await ads.AdsConsent.loadAndShowConsentFormIfRequired();
+      if (!consent.canRequestAds) return;
+
       await ads.default().initialize();
       this.preload();
     } catch {
-      // Expo Go does not include this native module. Ads remain disabled without blocking the app.
+      // Expo Go does not include this native module. Consent or SDK failures
+      // keep ads disabled without blocking the game.
     }
   }
 
